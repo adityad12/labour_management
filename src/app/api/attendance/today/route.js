@@ -1,14 +1,11 @@
-//src/app/api/attendance/today/route.js
-import clientPromise from "@/lib/db";
+// src/app/api/attendance/today/route.js
 import { NextResponse } from "next/server";
-
+import dbConnect from "@/lib/dbConnect";
+import Attendance from "@/models/attendance";
 
 export async function GET() {
   try {
-    const client = await clientPromise;
-    const db = client.db();
-
-    const attendanceCollection = db.collection("attendances");
+    await dbConnect();
 
     // Get start and end of today
     const startOfDay = new Date();
@@ -17,13 +14,13 @@ export async function GET() {
     const endOfDay = new Date();
     endOfDay.setHours(23, 59, 59, 999);
 
-    // Fetch today's attendance
-    const todayAttendance = await attendanceCollection
-      .find({ date: { $gte: startOfDay, $lte: endOfDay } })
-      .toArray();
+    // Fetch today's attendance using Mongoose
+    const todayAttendance = await Attendance.find({
+      date: { $gte: startOfDay, $lte: endOfDay },
+    }).lean();
 
     // Convert ObjectId to string for frontend
-    const formattedAttendance = todayAttendance.map(a => ({
+    const formattedAttendance = todayAttendance.map((a) => ({
       ...a,
       _id: a._id.toString(),
       workerId: a.workerId.toString(),
@@ -41,9 +38,7 @@ export async function GET() {
 
 export async function PUT(req) {
   try {
-    const client = await clientPromise;
-    const db = client.db(); // default DB
-
+    await dbConnect();
     const { workerId, newStatus, ownerId } = await req.json();
 
     if (!workerId || !newStatus || !ownerId) {
@@ -53,13 +48,14 @@ export async function PUT(req) {
       );
     }
 
+    // Define today's date range
     const today = new Date();
     today.setHours(0, 0, 0, 0);
     const tomorrow = new Date(today);
     tomorrow.setDate(today.getDate() + 1);
 
     // Find today's attendance
-    const record = await db.collection("attendances").findOne({
+    const record = await Attendance.findOne({
       workerId,
       date: { $gte: today, $lt: tomorrow },
     });
@@ -71,19 +67,19 @@ export async function PUT(req) {
       );
     }
 
-    // Update attendance and logs
-    const updatedRecord = await db.collection("attendances").findOneAndUpdate(
-      { _id: record._id },
-      {
-        $set: { status: newStatus.toLowerCase() },
-        $push: {
-          logs: { changedBy: ownerId, newStatus, timestamp: new Date() },
-        },
-      },
-      { returnDocument: "after" }
-    );
+    // Update attendance and push to history
+    const oldStatus = record.status;
+    record.status = newStatus.toLowerCase();
+    record.history.push({
+      changedBy: ownerId,
+      oldStatus,
+      newStatus: newStatus.toLowerCase(),
+      changedAt: new Date(),
+    });
 
-    return NextResponse.json({ success: true, attendance: updatedRecord.value });
+    await record.save();
+
+    return NextResponse.json({ success: true, attendance: record });
   } catch (err) {
     console.error(err);
     return NextResponse.json(

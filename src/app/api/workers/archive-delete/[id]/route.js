@@ -1,38 +1,74 @@
-import { ObjectId } from "mongodb";
-import clientPromise from "@/lib/db";
+// src/app/api/workers/archive-delete/[id]/route.js
+import { NextResponse } from "next/server";
+import dbConnect from "@/lib/dbConnect";
+import Worker from "@/models/worker";
+import Attendance from "@/models/attendance";
+import ArchivedWorker from "@/models/archivedWorker";
+import ArchivedAttendance from "@/models/archivedAttendance";
+import { getToken } from "next-auth/jwt";
 
-// POST /api/workers/archive-delete/[id]
+const secret = process.env.NEXTAUTH_SECRET;
+
 export async function POST(req, context) {
-  const { id } = await context.params;
-
   try {
-    const client = await clientPromise;
-    const db = client.db();
+    await dbConnect();
 
-    // 1. Get worker
-    const worker = await db.collection("workers").findOne({ _id: new ObjectId(id) });
-    if (!worker) return new Response(JSON.stringify({ success: false, message: "Worker not found" }), { status: 404 });
+    const token = await getToken({
+      req,
+      secret,
+      secureCookie: process.env.NODE_ENV === "production",
+    });
+    if (!token?.sub) {
+      return NextResponse.json({ success: false, message: "Unauthorized" }, { status: 401 });
+    }
 
-    // 2. Get worker's attendance
-    const attendance = await db.collection("attendances").find({ workerId: id }).toArray();
+    const { id } = context.params;
+
+    // 1. Find the worker
+    const worker = await Worker.findOne({ _id: id, OwnerId: token.sub });
+    if (!worker) {
+      return NextResponse.json({ success: false, message: "Worker not found" }, { status: 404 });
+    }
+
+    // 2. Find worker's attendance
+    const attendanceRecords = await Attendance.find({ workerId: id });
 
     // 3. Archive worker
-    await db.collection("ArchivedWorker").insertOne({ ...worker, archivedAt: new Date() });
+    await ArchivedWorker.create({
+      originalId: worker._id,
+      firstName: worker.firstName,
+      lastName: worker.lastName,
+      phone: worker.phone,
+      wageType: worker.wageType,
+      wageAmount: worker.wageAmount,
+      OwnerId: worker.OwnerId,
+      archivedAt: new Date(),
+    });
 
     // 4. Archive attendance
-    if (attendance.length > 0) {
-      const archivedAttendance = attendance.map(a => ({ ...a, archivedAt: new Date() }));
-      await db.collection("ArchivedAttendance").insertMany(archivedAttendance);
+    if (attendanceRecords.length > 0) {
+      const archivedAttendance = attendanceRecords.map((a) => ({
+        originalId: a._id,
+        workerId: a.workerId,
+        date: a.date,
+        status: a.status,
+        remarks: a.remarks,
+        history: a.history || [],
+        archivedAt: new Date(),
+      }));
+      await ArchivedAttendance.insertMany(archivedAttendance);
     }
 
     // 5. Delete worker & attendance
-    await db.collection("Workers").deleteOne({ _id: new ObjectId(id) });
-    await db.collection("Attendance").deleteMany({ workerId: id });
+    await Worker.deleteOne({ _id: id });
+    await Attendance.deleteMany({ workerId: id });
 
-    return new Response(JSON.stringify({ success: true, message: "Worker archived and deleted successfully" }), { status: 200 });
-
+    return NextResponse.json({
+      success: true,
+      message: "Worker and their attendance archived & deleted successfully",
+    });
   } catch (err) {
     console.error(err);
-    return new Response(JSON.stringify({ success: false, message: "Server error: " + err.message }), { status: 500 });
+    return NextResponse.json({ success: false, message: "Server error: " + err.message }, { status: 500 });
   }
 }

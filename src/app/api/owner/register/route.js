@@ -1,33 +1,53 @@
 // src/app/api/register/route.js
 import { NextResponse } from "next/server";
-import clientPromise from "@/lib/db"; // ✅ correct default import
 import { hash } from "bcryptjs";
+import dbConnect from "@/lib/dbConnect";
+import User from "@/models/user";
 
 export async function POST(req) {
   try {
-    const { firstName, lastName, organisation, phone, email, password } = await req.json();
-    const client = await clientPromise;
-    const db = client.db();
+    await dbConnect();
 
-    const existingUser = await db.collection("users").findOne({ email });
-    if (existingUser) {
-      return NextResponse.json({ message: "User already exists" }, { status: 400 });
+    const { firstName, lastName, organisation, phone, email, password } = await req.json();
+
+    if (!firstName || !lastName || !phone || !email || !password) {
+      return NextResponse.json(
+        { message: "Missing required fields" },
+        { status: 400 }
+      );
     }
 
-    const hashed = await hash(password, 10);
+    // Check if user already exists
+    const existingUser = await User.findOne({ email });
+    if (existingUser) {
+      return NextResponse.json(
+        { message: "User already exists" },
+        { status: 400 }
+      );
+    }
 
-    await db.collection("users").insertOne({
+    // Hash password
+    const hashedPassword = await hash(password, 10);
+
+    // Create new user using Mongoose
+    const newUser = await User.create({
       firstName,
       lastName,
       organisation,
       phone,
       email,
-      password: hashed,
+      password: hashedPassword,
     });
 
-    return NextResponse.json({ message: "User registered successfully" }, { status: 201 });
+    return NextResponse.json(
+      { message: "User registered successfully", userId: newUser._id.toString() },
+      { status: 201 }
+    );
   } catch (error) {
     console.error(error);
-    return NextResponse.json({ message: "Something went wrong" }, { status: 500 });
+    return NextResponse.json(
+      { message: "Server error: " + error.message },
+      { status: 500 }
+    );
   }
 }

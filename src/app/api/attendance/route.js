@@ -1,11 +1,11 @@
-//src/app/api/attendance/route.js
-import clientPromise from "@/lib/db"; // MongoDB client promise
+// src/app/api/attendance/route.js
 import { NextResponse } from "next/server";
+import dbConnect from "@/lib/dbConnect";
+import Attendance from "@/models/attendance";
 
 export async function POST(req) {
   try {
-    const client = await clientPromise;
-    const db = client.db(); // default DB from your connection string
+    await dbConnect();
 
     const { workerId, status, remarks } = await req.json();
 
@@ -13,20 +13,17 @@ export async function POST(req) {
       return NextResponse.json({ success: false, message: "Missing fields" }, { status: 400 });
     }
 
-    const attendanceCollection = db.collection("attendances");
-
-    const newAttendance = await attendanceCollection.insertOne({
+    // Create attendance document using Mongoose
+    const newAttendance = await Attendance.create({
       workerId,
-      status: status.toLowerCase(), // must match enum: "present", "absent", "half"
+      status: status.toLowerCase(), // "present", "absent", "half"
       remarks: remarks || "",
-      date: new Date(), // today
-      createdAt: new Date(),
-      updatedAt: new Date(),
+      date: new Date(),
     });
 
     return NextResponse.json({ success: true, attendance: newAttendance });
   } catch (err) {
     console.error(err);
-    return NextResponse.json({ success: false, message: "Server error" }, { status: 500 });
+    return NextResponse.json({ success: false, message: "Server error: " + err.message }, { status: 500 });
   }
 }

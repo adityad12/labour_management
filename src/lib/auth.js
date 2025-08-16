@@ -1,5 +1,8 @@
+// lib/auth.js
+import NextAuth from "next-auth";
 import CredentialsProvider from "next-auth/providers/credentials";
-import clientPromise from "@/lib/db";
+import dbConnect from "@/lib/dbConnect";
+import User from "@/models/user"; // Your Mongoose User model
 import bcrypt from "bcryptjs";
 
 export const authOptions = {
@@ -11,12 +14,15 @@ export const authOptions = {
         password: { label: "Password", type: "password" },
       },
       async authorize(credentials) {
-        const client = await clientPromise;
-        const db = client.db();
-        const user = await db.collection("users").findOne({ email: credentials.email });
+        // Ensure Mongoose is connected
+        await dbConnect();
+
+        // Find user using Mongoose
+        const user = await User.findOne({ email: credentials.email });
 
         if (!user) return null;
 
+        // Compare password
         const isValid = await bcrypt.compare(credentials.password, user.password);
         if (!isValid) return null;
 
@@ -35,7 +41,6 @@ export const authOptions = {
 
   callbacks: {
     async jwt({ token, user }) {
-      // Add user data to token on first sign-in
       if (user) {
         token.id = user.id;
         token.name = user.name;
@@ -45,7 +50,6 @@ export const authOptions = {
     },
 
     async session({ session, token }) {
-      // Ensure session.user exists
       session.user = session.user || {};
       session.user.id = token.sub || token.id;
       session.user.name = token.name;
@@ -55,8 +59,8 @@ export const authOptions = {
   },
 
   pages: {
-    signIn: "/auth/signin", // optional: custom sign-in page
+    signIn: "/auth/signin",
   },
 
-  debug: true, // logs useful info for debugging
+  debug: true,
 };
