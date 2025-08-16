@@ -187,7 +187,7 @@ export default function AttendancePage() {
       {/* Link to history/edit page */}
       <div className="mt-6">
         <Link href="/attendance/history" className="text-blue-500 underline">
-          Edit Today's Attendance
+          Edit Today&apos;s Attendance
         </Link>
       </div>
     </div>
