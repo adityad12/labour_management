@@ -1,6 +1,7 @@
+//src/app/api/attendance/today/route.js
 import clientPromise from "@/lib/db";
 import { NextResponse } from "next/server";
-import Attendance from "@/models/attendance.model";
+
 
 export async function GET() {
   try {

@@ -47,7 +47,7 @@ export const authOptions = {
     async session({ session, token }) {
       // Ensure session.user exists
       session.user = session.user || {};
-      session.user.id = token.id;
+      session.user.id = token.sub || token.id;
       session.user.name = token.name;
       session.user.email = token.email;
       return session;

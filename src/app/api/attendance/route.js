@@ -1,3 +1,4 @@
+//src/app/api/attendance/route.js
 import clientPromise from "@/lib/db"; // MongoDB client promise
 import { NextResponse } from "next/server";
 

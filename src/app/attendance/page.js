@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import Link from "next/link";
 import { Swiper, SwiperSlide } from "swiper/react";
 import { Navigation, Pagination } from "swiper/modules";
 import "swiper/css";
@@ -11,7 +12,6 @@ export default function AttendancePage() {
   const [workers, setWorkers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [attendance, setAttendance] = useState({}); // workerId -> status
-  const [editing, setEditing] = useState({}); // workerId -> true if editing
 
   const today = new Date();
   const formattedDate = today.toLocaleDateString("en-IN", {
@@ -33,13 +33,22 @@ export default function AttendancePage() {
         const dataWorkers = await workersRes.json();
         const dataAttendance = await attendanceRes.json();
 
-        if (dataWorkers.success && dataWorkers.workers) setWorkers(dataWorkers.workers);
-
-        if (dataAttendance.success && dataAttendance.attendance) {
+        if (dataWorkers.success && dataWorkers.workers) {
           const attendanceMap = {};
-          dataAttendance.attendance.forEach(a => {
-            attendanceMap[a.workerId] = `${a.status} (Already Marked)`;
+
+          // Initialize all workers with "Not Marked Yet"
+          dataWorkers.workers.forEach(worker => {
+            attendanceMap[worker._id] = "Not Marked Yet";
           });
+
+          // Override with today's attendance if available
+          if (dataAttendance.success && dataAttendance.attendance) {
+            dataAttendance.attendance.forEach(a => {
+              attendanceMap[a.workerId] = a.status;
+            });
+          }
+
+          setWorkers(dataWorkers.workers);
           setAttendance(attendanceMap);
         }
       } catch (err) {
@@ -49,23 +58,18 @@ export default function AttendancePage() {
       }
     }
     fetchData();
-  }, []);
+  }, [formattedDate]);
 
-  // Mark attendance (POST for new, PUT for editing)
+  // Mark attendance (only once per day)
   const markAttendance = async (id, status) => {
-    const isEditing = editing[id];
-
     setAttendance(prev => ({ ...prev, [id]: "Updating..." }));
 
     try {
-      const res = await fetch(isEditing ? "/api/attendance/today" : "/api/attendance", {
-        method: isEditing ? "PUT" : "POST",
+      const res = await fetch("/api/attendance", {
+        method: "POST", // backend should upsert
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(
-          isEditing
-            ? { workerId: id, newStatus: status, ownerId: "OWNER_ID_HERE" } // replace OWNER_ID_HERE with session/owner id
-            : { workerId: id, status, remarks: "" }
-        ),
+        body: JSON.stringify({ workerId: id, status, remarks: "" }),
+        credentials: "include",
       });
 
       const data = await res.json();
@@ -74,7 +78,7 @@ export default function AttendancePage() {
         console.error("Failed:", data.message);
         setAttendance(prev => {
           const copy = { ...prev };
-          delete copy[id];
+          copy[id] = "Not Marked Yet";
           return copy;
         });
         return;
@@ -82,21 +86,16 @@ export default function AttendancePage() {
 
       setAttendance(prev => ({
         ...prev,
-        [id]: `${status} (Attendance Marked)`,
+        [id]: status,
       }));
-      setEditing(prev => ({ ...prev, [id]: false }));
     } catch (err) {
       console.error(err);
       setAttendance(prev => {
         const copy = { ...prev };
-        delete copy[id];
+        copy[id] = "Not Marked Yet";
         return copy;
       });
     }
-  };
-
-  const enableEdit = id => {
-    setEditing(prev => ({ ...prev, [id]: true }));
   };
 
   if (loading) return <p className="text-center mt-10">Loading workers...</p>;
@@ -143,14 +142,21 @@ export default function AttendancePage() {
                   : `₹${worker.wageAmount}/month`}
               </p>
 
-              <div className="flex flex-col sm:flex-row gap-3 justify-center items-center">
-                {editing[worker._id] ? (
-                  ["Present", "Half", "Absent"].map(type => {
-                    let color = type === "Present" ? "green" : type === "Half" ? "yellow" : "red";
+              {attendance[worker._id] === "Not Marked Yet" ||
+              attendance[worker._id] === "Updating..." ? (
+                <div className="flex flex-col sm:flex-row gap-3 justify-center items-center">
+                  {["Present", "Half", "Absent"].map(type => {
+                    let color =
+                      type === "Present"
+                        ? "green"
+                        : type === "Half"
+                        ? "yellow"
+                        : "red";
                     return (
                       <button
                         key={type}
                         onClick={() => markAttendance(worker._id, type)}
+                        disabled={attendance[worker._id] === "Updating..."}
                         className={`${
                           color === "green"
                             ? "bg-green-500 hover:bg-green-600"
@@ -159,30 +165,31 @@ export default function AttendancePage() {
                             : "bg-yellow-500 hover:bg-yellow-600"
                         } text-white rounded-lg px-6 py-2 text-sm sm:text-base`}
                       >
-                        {type === "Present" ? "Present" : type === "Absent" ? "Absent" : "Half Day"}
+                        {type === "Present"
+                          ? "Present"
+                          : type === "Absent"
+                          ? "Absent"
+                          : "Half Day"}
                       </button>
                     );
-                  })
-                ) : (
-                  <button
-                    className="text-blue-500 underline text-sm"
-                    onClick={() => enableEdit(worker._id)}
-                    disabled={!attendance[worker._id]}
-                  >
-                    Edit
-                  </button>
-                )}
-              </div>
+                  })}
+                </div>
+              ) : null}
 
-              {attendance[worker._id] && (
-                <p className="mt-4 text-gray-700 font-medium capitalize">
-                  Status: {attendance[worker._id]}
-                </p>
-              )}
+              <p className="mt-4 text-gray-700 font-medium capitalize">
+                Status: {attendance[worker._id] || "Not Marked Yet"}
+              </p>
             </div>
           </SwiperSlide>
         ))}
       </Swiper>
+
+      {/* Link to history/edit page */}
+      <div className="mt-6">
+        <Link href="/attendance/history" className="text-blue-500 underline">
+          Edit Today's Attendance
+        </Link>
+      </div>
     </div>
   );
 }
