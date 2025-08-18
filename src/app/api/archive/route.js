@@ -13,8 +13,7 @@ export async function GET(request) {
     }
 
     await dbConnect();
-
-    const archivedAttendances = await ArchivedAttendance.find().sort({ createdAt: -1 });
+    
     const archivedWorkers = await ArchivedWorker.find().sort({ createdAt: -1 });
 
     return NextResponse.json({
