@@ -9,24 +9,19 @@ export default function Workers() {
   const [workers, setWorkers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-  const [actionMode, setActionMode] = useState(null); // "edit" or "delete"
+  const [actionMode, setActionMode] = useState("detail"); // "edit" | "delete" | "detail"
   const router = useRouter();
   const { data: session, status } = useSession();
 
-  // Redirect if not logged in
   useEffect(() => {
     if (status === "unauthenticated") router.push("/");
   }, [status, router]);
 
-  // Fetch workers
   useEffect(() => {
     if (status === "authenticated") {
       async function fetchWorkers() {
         try {
-          const res = await fetch("/api/workers", {
-            method: "GET",
-            credentials: "include",
-          });
+          const res = await fetch("/api/workers", { method: "GET", credentials: "include" });
           if (!res.ok) throw new Error("Failed to fetch workers");
           const data = await res.json();
           if (data.success) setWorkers(data.workers);
@@ -47,12 +42,10 @@ export default function Workers() {
 
     try {
       const res = await fetch(`/api/workers/archive-delete/${id}`, { method: "POST" });
-
-      const data = await res.json(); // Safe because API always returns JSON
+      const data = await res.json();
 
       if (res.ok && data.success) {
         setWorkers(workers.filter((w) => w._id !== id));
-        setActionMode(null);
         alert("Worker archived and deleted successfully!");
       } else {
         alert(data.message || "Failed to archive and delete worker");
@@ -61,7 +54,6 @@ export default function Workers() {
       alert("Something went wrong: " + err.message);
     }
   };
-
 
   if (status === "loading" || loading) return <p>Loading workers...</p>;
   if (error) return <p className="text-black">Error: {error}</p>;
@@ -81,20 +73,20 @@ export default function Workers() {
             <div className="flex gap-2 mt-2 sm:mt-0">
               <button
                 onClick={() => router.push("/workers/add")}
-                className="p-2 bg-green-600 rounded hover:bg-green-700"
-                title="Add Worker"    
+                className="p-2 bg-green-600 rounded hover:bg-green-700 flex items-center gap-1"
+                title="Add Worker"
               >
-                <PlusIcon className="w-6 h-6 text-white" />
+                <PlusIcon className="w-6 h-6 text-white" /> 
               </button>
               <button
-                onClick={() => setActionMode(actionMode === "edit" ? null : "edit")}
+                onClick={() => setActionMode(actionMode === "edit" ? "detail" : "edit")}
                 className={`p-2 bg-gray-100 rounded hover:bg-gray-200 ${actionMode === "edit" ? "bg-gray-300" : ""}`}
                 title="Edit Worker"
               >
                 <PencilIcon className="w-6 h-6 text-blue-600" />
               </button>
               <button
-                onClick={() => setActionMode(actionMode === "delete" ? null : "delete")}
+                onClick={() => setActionMode(actionMode === "delete" ? "detail" : "delete")}
                 className={`p-2 bg-gray-100 rounded hover:bg-gray-200 ${actionMode === "delete" ? "bg-gray-300" : ""}`}
                 title="Delete Worker"
               >
@@ -103,9 +95,19 @@ export default function Workers() {
             </div>
           </div>
 
-          {actionMode && (
-            <p className="mb-2 text-black">
-              {actionMode === "edit" ? "Select a worker to edit" : "Select a worker to delete"}
+          {actionMode !== "detail" && (
+            <p
+              className={`mb-2 font-semibold ${
+                actionMode === "edit"
+                  ? "text-blue-600"
+                  : actionMode === "delete"
+                  ? "text-red-600"
+                  : "text-green-600"
+              }`}
+            >
+              {actionMode === "edit"
+                ? "✏️ Click a worker to edit"
+                : "🗑️ Click a worker to delete"}
             </p>
           )}
 
@@ -114,21 +116,42 @@ export default function Workers() {
             {workers.map((worker) => (
               <li
                 key={worker._id}
+                className="bg-white p-4 border border-black rounded shadow text-black flex flex-col justify-between h-32 relative cursor-pointer hover:bg-gray-100"
                 onClick={() => {
                   if (actionMode === "edit") handleEditWorker(worker._id);
                   else if (actionMode === "delete") handleDeleteWorker(worker._id);
                   else router.push(`/workers/${worker._id}`);
                 }}
-                className="bg-white p-4 border border-black rounded shadow text-black flex items-center justify-center h-28 cursor-pointer hover:bg-gray-100"
               >
                 <div>
-                  {worker.firstName} {worker.lastName}
+                  <div className="font-semibold">{worker.firstName} {worker.lastName}</div>
                   <div>
                     {worker.wageType === 'daily'
                       ? `₹${worker.wageAmount}/day`
                       : `₹${worker.wageAmount}/month`}
                   </div>
                 </div>
+
+                {/* Show action icon on top-right only if global actionMode is active */}
+                {actionMode !== "detail" && (
+                  <div className="absolute top-2 right-2">
+                    {actionMode === "edit" ? (
+                      <button
+                        className="p-1 bg-blue-100 rounded hover:bg-blue-200"
+                        title="Edit Worker"
+                      >
+                        <PencilIcon className="w-5 h-5 text-blue-600" />
+                      </button>
+                    ) : (
+                      <button
+                        className="p-1 bg-red-100 rounded hover:bg-red-200"
+                        title="Delete Worker"
+                      >
+                        <TrashIcon className="w-5 h-5 text-red-600" />
+                      </button>
+                    )}
+                  </div>
+                )}
               </li>
             ))}
           </ul>

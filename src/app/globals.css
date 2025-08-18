@@ -24,3 +24,50 @@ body {
   color: var(--foreground);
   font-family: Arial, Helvetica, sans-serif;
 }
+
+/* Make all calendar text black */
+.react-calendar {
+  color: black;
+}
+
+/* Days (numbers) */
+.react-calendar__tile {
+  color: black;
+}
+
+/* Month/year labels */
+.react-calendar__navigation button {
+  color: black;
+}
+
+/* Weekday names (Mon, Tue, etc.) */
+.react-calendar__month-view__weekdays {
+  color: black;
+}
+
+/* Inactive/other month days (default grey) */
+.react-calendar__month-view__days__day--neighboringMonth {
+  color: black;
+}
+
+/* Override weekend (Sat & Sun) red → black */
+.react-calendar__month-view__days__day--weekend {
+  color: black !important;
+}
+
+.react-calendar .react-calendar__tile--now {
+  background: transparent !important;
+}
+
+.react-calendar__tile.att-present {
+  background: #88ffb1 !important; /* green */
+  border-radius: 9999px !important;
+}
+.react-calendar__tile.att-half {
+  background: #ffe786 !important; /* yellow */
+  border-radius: 9999px !important;
+}
+.react-calendar__tile.att-absent {
+  background: #fee2e2 !important; /* red */
+  border-radius: 9999px !important;
+}

@@ -30,8 +30,6 @@ export async function POST(req, context) {
       return NextResponse.json({ success: false, message: "Worker not found" }, { status: 404 });
     }
 
-    // 2. Find worker's attendance
-    const attendanceRecords = await Attendance.find({ workerId: id });
 
     // 3. Archive worker
     await ArchivedWorker.create({
@@ -45,21 +43,6 @@ export async function POST(req, context) {
       archivedAt: new Date(),
     });
 
-    // 4. Archive attendance
-    if (attendanceRecords.length > 0) {
-      const archivedAttendance = attendanceRecords.map((a) => ({
-        originalId: a._id,
-        workerId: a.workerId,
-        date: a.date,
-        status: a.status,
-        remarks: a.remarks,
-        history: a.history || [],
-        archivedAt: new Date(),
-      }));
-      await ArchivedAttendance.insertMany(archivedAttendance);
-    }
-
-    // 5. Delete worker & attendance
     await Worker.deleteOne({ _id: id });
     await Attendance.deleteMany({ workerId: id });
 

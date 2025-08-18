@@ -5,7 +5,7 @@ import Worker from "@/models/worker";
 
 export async function GET(req, context) {
   await dbConnect();
-  const { id } = context.params;
+  const { id } = await context.params;
 
   if (!id) {
     return NextResponse.json({ success: false, message: "Missing worker ID" }, { status: 400 });
