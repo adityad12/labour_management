@@ -1,0 +1,258 @@
+"use client";
+
+import { useState, useEffect } from "react";
+import { ArrowRightIcon, ArrowLeftIcon } from "@heroicons/react/24/solid";
+import { useSession } from "next-auth/react";
+import { useRouter } from "next/navigation";
+
+export default function BorrowRepayForm() {
+  const [workers, setWorkers] = useState([]);
+  const [selectedWorker, setSelectedWorker] = useState("");
+  const [amount, setAmount] = useState("");
+  const [mode, setMode] = useState("borrow"); // "borrow" | "repay"
+  const [loading, setLoading] = useState(false);
+  const [message, setMessage] = useState("");
+  const [currentBorrowed, setCurrentBorrowed] = useState(null);
+  const router = useRouter();
+  const { data: session, status } = useSession();
+
+  // GLOBAL recent activities
+  const [transactions, setTransactions] = useState([]);
+  const [limit, setLimit] = useState(10); // 5,10,20,50 or "all"
+
+  useEffect(() => {
+    if (status === "unauthenticated") router.push("/");
+  }, [status, router]);
+
+  // Fetch workers
+  useEffect(() => {
+    (async () => {
+      try {
+        const res = await fetch("/api/workers");
+        const data = await res.json();
+        if (data.success) setWorkers(data.workers);
+      } catch (e) {
+        console.error("Error fetching workers:", e);
+      }
+    })();
+  }, []);
+
+  // Fetch selected worker's borrowed amount
+  useEffect(() => {
+    (async () => {
+      if (!selectedWorker) {
+        setCurrentBorrowed(null);
+        return;
+      }
+      try {
+        const res = await fetch(`/api/workers/${selectedWorker}/borrowed`);
+        const data = await res.json();
+        setCurrentBorrowed(data.success ? data.borrowedAmount : null);
+      } catch (e) {
+        console.error("Error fetching borrowed amount:", e);
+        setCurrentBorrowed(null);
+      }
+    })();
+  }, [selectedWorker]);
+
+  // Fetch GLOBAL recent borrow/repay transactions
+  const fetchGlobalTransactions = async (lmt = limit) => {
+    try {
+      const fetchLimit = lmt === "all" ? "" : lmt;
+      const res = await fetch(`/api/borrow/transactions?limit=${fetchLimit}`);
+      const data = await res.json();
+      setTransactions(data.success ? data.transactions : []);
+    } catch (e) {
+      console.error("Error fetching transactions:", e);
+    }
+  };
+
+  useEffect(() => {
+    fetchGlobalTransactions(limit);
+  }, [limit]);
+
+  // Handle submit
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    if (!selectedWorker || !amount) {
+      setMessage("Please select a worker and enter an amount");
+      return;
+    }
+
+    if (mode === "repay" && parseFloat(amount) > (currentBorrowed || 0)) {
+      setMessage(
+        `Repay amount cannot exceed ₹${(currentBorrowed || 0).toLocaleString("en-IN")}`
+      );
+      return;
+    }
+
+    setLoading(true);
+    setMessage("");
+
+    try {
+      const res = await fetch(`/api/workers/${mode}/${selectedWorker}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ amount }),
+      });
+      const data = await res.json();
+
+      if (data.success) {
+        setMessage(`${mode === "borrow" ? "Borrow" : "Repay"} successful`);
+        setAmount("");
+        setCurrentBorrowed(data.updatedBorrowedAmount ?? null);
+        // refresh GLOBAL feed after a new transaction
+        fetchGlobalTransactions();
+      } else {
+        setMessage(data.message || "Something went wrong");
+      }
+    } catch (error) {
+      setMessage("Server error");
+      console.error(error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <>
+      <div className="max-w-xl mx-auto mt-10 border rounded-xl border-black shadow-lg p-6">
+        {/* Tabs */}
+        <div className="flex border-b mb-4">
+          <button
+            onClick={() => setMode("borrow")}
+            className={`flex-1 py-2 text-black text-center ${
+              mode === "borrow" ? "border-b-2 border-blue-500 font-semibold" : ""
+            }`}
+          >
+            Borrow
+          </button>
+          <button
+            onClick={() => setMode("repay")}
+            className={`flex-1 py-2 text-black text-center ${
+              mode === "repay" ? "border-b-2 border-blue-500 font-semibold" : ""
+            }`}
+          >
+            Repay
+          </button>
+        </div>
+
+        {/* Form */}
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <div className="flex flex-row items-center space-x-2">
+            <h1 className="w-1/2 border text-black border-black px-3 py-1.5 rounded-lg flex items-center justify-center">
+              Owner
+            </h1>
+            {mode === "borrow" ? (
+              <ArrowRightIcon className="w-6 h-6 text-black" />
+            ) : (
+              <ArrowLeftIcon className="w-6 h-6 text-gray-600" />
+            )}
+
+            <select
+              className="w-1/2 border text-black rounded-lg px-3 py-2"
+              value={selectedWorker}
+              onChange={(e) => setSelectedWorker(e.target.value)}
+            >
+              <option value="">Select Worker</option>
+              {workers.map((w) => (
+                <option key={w._id} value={w._id}>
+                  {w.firstName} {w.lastName}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {selectedWorker && currentBorrowed !== null && (
+            <p className="text-sm text-gray-700 text-center">
+              Current Borrowed Amount:{" "}
+              <span className="font-semibold">
+                ₹{currentBorrowed.toLocaleString("en-IN")}
+              </span>
+            </p>
+          )}
+
+          <input
+            type="number"
+            placeholder="Enter Amount"
+            className="w-full border text-black rounded-lg px-3 py-2"
+            value={amount}
+            onChange={(e) => setAmount(e.target.value)}
+          />
+
+          <button
+            type="submit"
+            className="w-full bg-blue-500 text-white py-2 rounded-lg hover:bg-blue-600 disabled:opacity-50"
+            disabled={loading}
+          >
+            {loading ? "Processing..." : "Submit"}
+          </button>
+        </form>
+
+        {message && (
+          <p className="mt-4 text-center text-sm text-gray-700">{message}</p>
+        )}
+      </div>
+
+      {/* GLOBAL Recent Activity */}
+      <div className="max-w-xl mx-auto mt-10 border rounded-xl border-black shadow-lg p-6">
+        <div className="flex justify-between items-center mb-2">
+          <h2 className="text-lg text-black font-semibold">Recent Borrow Transactions</h2>
+          <select
+            value={limit}
+            onChange={(e) => setLimit(e.target.value === "all" ? "all" : Number(e.target.value))}
+            className="border rounded text-black px-2 py-1 text-sm"
+          >
+            {[5, 10, 20, 50, "all"].map((val) => (
+              <option key={val} value={val}>
+                {val === "all" ? "All" : val}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        {transactions.length === 0 ? (
+          <p className="text-sm text-gray-600">No activities yet</p>
+        ) : (
+          <ul className="divide-y border rounded-lg">
+            {transactions.map((t) => {
+              const isBorrow = (t.note || "").toLowerCase().includes("borrow");
+              const name = t.worker
+                ? `${t.worker.firstName} ${t.worker.lastName}`
+                : "Unknown worker";
+              const when = new Date(t.date).toLocaleString("en-IN", {
+                day: "2-digit",
+                month: "short",
+                year: "numeric",
+                hour: "numeric",
+                minute: "2-digit",
+              });
+              return (
+                <li key={t._id} className="px-3 py-2">
+                  <div className="text-sm text-black">
+                    {isBorrow ? (
+                      <span>
+                        {name} borrowed{" "}
+                        <span className="font-semibold">
+                          ₹{t.amount.toLocaleString("en-IN")}
+                        </span>
+                      </span>
+                    ) : (
+                      <span>
+                        {name} repaid{" "}
+                        <span className="font-semibold">
+                          ₹{t.amount.toLocaleString("en-IN")}
+                        </span>
+                      </span>
+                    )}
+                  </div>
+                  <div className="text-xs text-gray-500">{when}</div>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </div>
+    </>
+  );
+}

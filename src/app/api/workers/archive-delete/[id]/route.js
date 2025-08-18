@@ -5,6 +5,8 @@ import Worker from "@/models/worker";
 import Attendance from "@/models/attendance";
 import ArchivedWorker from "@/models/archivedWorker";
 import { getToken } from "next-auth/jwt";
+import borrowTransaction from "@/models/borrowTransaction";
+import salaryTransaction from "@/models/salaryTransaction";
 
 const secret = process.env.NEXTAUTH_SECRET;
 
@@ -44,6 +46,8 @@ export async function POST(req, context) {
 
     await Worker.deleteOne({ _id: id });
     await Attendance.deleteMany({ workerId: id });
+    await borrowTransaction.deleteMany({ workerId: id });
+    await salaryTransaction.deleteMany({ workerId: id });
 
     return NextResponse.json({
       success: true,

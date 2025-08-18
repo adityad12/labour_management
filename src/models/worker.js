@@ -1,21 +1,22 @@
 import mongoose from 'mongoose';
 
 const WorkerSchema = new mongoose.Schema({
-
   OwnerId: {
-  type: mongoose.Schema.Types.ObjectId,
-  ref: "User", // or whatever your user collection/model is
-  required: true,
+    type: mongoose.Schema.Types.ObjectId,
+    ref: "User", // or your user collection/model
+    required: true,
   },
 
   firstName: {
     type: String,
     required: true,
   },
+
   lastName: {
     type: String,
     required: true,
   },
+
   phone: {
     type: String,
     required: true,
@@ -27,16 +28,25 @@ const WorkerSchema = new mongoose.Schema({
       message: (props) => `${props.value} is not a valid phone number!`,
     },
   },
+
   wageType: {
     type: String,
     enum: ["daily", "monthly"],
     required: true,
   },
+
   wageAmount: {
     type: Number,
     required: true,
     min: 0,
   },
+
+  borrowedAmount: {  // New field
+    type: Number,
+    default: 0,
+    min: 0,
+  },
+
 }, { timestamps: true });
 
 export default mongoose.models.Worker || mongoose.model('Worker', WorkerSchema);

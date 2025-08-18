@@ -12,6 +12,9 @@ export default function Dashboard() {
   const [error, setError] = useState(null);
   const [workersCount, setWorkersCount] = useState(0);
   const [markedCount, setMarkedCount] = useState(0);
+  const [totalDue, setTotalDue] = useState(0);
+  const [totalBorrowed, setTotalBorrowed] = useState(0);
+  const [recentActivities, setRecentActivities] = useState([]);
 
   const router = useRouter();
   const { data: session, status } = useSession();
@@ -21,45 +24,99 @@ export default function Dashboard() {
     if (status === "unauthenticated") router.push("/");
   }, [status, router]);
 
+  // Fetch total due salary
+  useEffect(() => {
+    async function fetchTotalDue() {
+      try {
+        const res = await fetch("/api/workers/due-salary/total");
+        const data = await res.json();
+        if (data.success) setTotalDue(data.totalDue);
+      } catch (err) {
+        console.error(err);
+      }
+    }
+    fetchTotalDue();
+  }, []);
+
   // Fetch workers and today's attendance
   useEffect(() => {
     if (status !== "authenticated") return;
 
-   async function fetchData() {
-    try {
-      const [workersRes, attendanceRes] = await Promise.all([
-        fetch("/api/workers", { credentials: "include" }),
-        fetch("/api/attendance/today", { credentials: "include" }),
-      ]);
+    async function fetchData() {
+      try {
+        const res = await fetch("/api/workers/attendance/all-workers", {
+          credentials: "include",
+        });
 
-      const workersData = await workersRes.json();
-      const attendanceData = await attendanceRes.json();
+        const data = await res.json();
 
-      if (workersData.success && workersData.workers) {
-        setWorkers(workersData.workers);
-        setWorkersCount(workersData.workers.length);
+        if (data.success && data.workers) {
+          setWorkers(data.workers);
+          setWorkersCount(data.workers.length);
+
+          // Calculate today's attendance
+          const today = new Date().toISOString().split("T")[0]; // "YYYY-MM-DD"
+          const attendedCount = data.workers.filter((worker) =>
+            worker.attendance.some(
+              (a) =>
+                a.date.startsWith(today) &&
+                (a.status === "present" || a.status === "half")
+            )
+          ).length;
+          setMarkedCount(attendedCount);
+
+          // Calculate total borrowed money
+          const borrowedTotal = data.workers.reduce(
+            (sum, worker) => sum + (worker.borrowedAmount || 0),
+            0
+          );
+          setTotalBorrowed(borrowedTotal);
+        }
+      } catch (err) {
+        console.error(err);
+        setError(err.message || "Something went wrong");
+      } finally {
+        setLoading(false);
       }
-
-      if (attendanceData.success && attendanceData.attendance) {
-        // Only count Present or Half
-        const attendedCount = attendanceData.attendance.filter(
-          a => a.status === "present" || a.status === "half"
-        ).length;
-        setMarkedCount(attendedCount);
-      }
-    } catch (err) {
-      console.error(err);
-      setError(err.message || "Something went wrong");
-    } finally {
-      setLoading(false);
     }
-  }
 
-  fetchData();
-}, [status]);
+    fetchData();
+  }, [status]);
+
+  // Fetch recent activity (salary + borrow)
+  useEffect(() => {
+    async function fetchRecentActivities() {
+      try {
+        const [salaryRes, borrowRes] = await Promise.all([
+          fetch("/api/salary/recent?limit=5", { credentials: "include" }),
+          fetch("/api/borrow/transactions?limit=5", { credentials: "include" }),
+        ]);
+
+        const [salaryData, borrowData] = await Promise.all([
+          salaryRes.json(),
+          borrowRes.json(),
+        ]);
+
+        if (salaryData.success && borrowData.success) {
+          // Merge both arrays
+          const combined = [...salaryData.recent, ...borrowData.transactions];
+          // Sort by date descending
+          combined.sort((a, b) => new Date(b.date) - new Date(a.date));
+          // Take latest 5
+          setRecentActivities(combined.slice(0, 5));
+        }
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    fetchRecentActivities();
+  }, []);
 
   const handleAddWorker = () => router.push("/workers/add");
   const handleMarkAttendance = () => router.push("/attendance");
+  const handleBorrow = () => router.push("/borrow");
+  const handlePayment = () => router.push("/payouts");
 
   if (status === "loading" || loading) return <p className="text-center mt-10">Loading...</p>;
   if (error) return <p className="text-center mt-10 text-red-600">Error: {error}</p>;
@@ -93,15 +150,22 @@ export default function Dashboard() {
         </div>
 
         {/* Stats Grid */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 mb-8">
           <StatCard
             title="Today's Attendance"
             value={`${markedCount} / ${workersCount}`}
             color={markedCount === workersCount ? "bg-green-100 text-green-800" : "bg-yellow-100 text-yellow-800"}
           />
-          <StatCard title="Pending Payouts" value="₹12,500" color="bg-yellow-100 text-yellow-800" />
-          <StatCard title="Borrowed Money" value="₹4,200" color="bg-red-100 text-red-800" />
-          <StatCard title="Amount to Collect" value="₹9,800" color="bg-blue-100 text-blue-800" />
+          <StatCard
+            title="Pending Payouts"
+            value={`₹${totalDue.toLocaleString()}`}
+            color="bg-yellow-100 text-yellow-800"
+          />
+          <StatCard
+            title="Borrowed Money"
+            value={`₹${totalBorrowed.toLocaleString()}`}
+            color="bg-red-100 text-red-800"
+          />
         </div>
 
         {/* Quick Actions */}
@@ -109,18 +173,38 @@ export default function Dashboard() {
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-8">
           <ActionButton onClick={handleAddWorker} label="Add Worker" />
           <ActionButton onClick={handleMarkAttendance} label="Mark Attendance" />
-          <ActionButton label="Record Borrow" />
-          <ActionButton label="Make Payment" />
+          <ActionButton onClick={handleBorrow} label="Record Borrow" />
+          <ActionButton onClick={handlePayment} label="Make Payment" />
         </div>
 
         {/* Recent Activity */}
         <h2 className="text-lg font-semibold text-black mb-4">Recent Activity</h2>
         <ul className="bg-white text-black border border-black shadow rounded-lg divide-y">
-          <li className="p-4">Ramesh borrowed ₹500</li>
-          <li className="p-4">Anita marked present</li>
-          <li className="p-4">Paid ₹2,000 to Suresh</li>
-          <li className="p-4">Added new worker: Mohan</li>
-          <li className="p-4">Ravi repaid ₹300</li>
+          {recentActivities.length === 0 ? (
+            <li className="p-4 text-gray-500">No recent activity</li>
+          ) : (
+            recentActivities.map(a => {
+              let text = "";
+              if (a.type === "debit") {
+                text = `Paid ₹${a.amount.toLocaleString("en-IN")} to ${a.workerId?.firstName || "Worker"}`;
+              } else if (a.note?.toLowerCase().includes("attendance")) {
+                text = `${a.workerId?.firstName || "Worker"} earned ₹${a.amount.toLocaleString("en-IN")} (${a.note})`;
+              } else if (a.note?.toLowerCase().includes("borrow")) {
+                text = `${a.worker?.firstName || "Worker"} borrowed ₹${a.amount.toLocaleString("en-IN")}`;
+              } else if (a.note?.toLowerCase().includes("repay")) {
+                text = `${a.worker?.firstName || "Worker"} repaid ₹${a.amount.toLocaleString("en-IN")}`;
+              }
+
+              return (
+                <li key={a._id} className="p-4">
+                  <div className="text-black">{text}</div>
+                  <div className="text-xs text-gray-500">
+                    {new Date(a.date).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}
+                  </div>
+                </li>
+              );
+            })
+          )}
         </ul>
       </main>
     </div>

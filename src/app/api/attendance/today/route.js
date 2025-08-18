@@ -2,6 +2,8 @@
 import { NextResponse } from "next/server";
 import dbConnect from "@/lib/dbConnect";
 import Attendance from "@/models/attendance";
+import Worker from "@/models/worker";
+import SalaryTransaction from "@/models/salaryTransaction";
 
 export async function GET() {
   try {
@@ -14,7 +16,7 @@ export async function GET() {
     const endOfDay = new Date();
     endOfDay.setHours(23, 59, 59, 999);
 
-    // Fetch today's attendance using Mongoose
+    // Fetch today's attendance
     const todayAttendance = await Attendance.find({
       date: { $gte: startOfDay, $lte: endOfDay },
     }).lean();
@@ -67,7 +69,7 @@ export async function PUT(req) {
       );
     }
 
-    // Update attendance and push to history
+    // Save old status for history
     const oldStatus = record.status;
     record.status = newStatus.toLowerCase();
     record.history.push({
@@ -78,6 +80,37 @@ export async function PUT(req) {
     });
 
     await record.save();
+
+    // ----- Salary update -----
+    const worker = await Worker.findById(workerId);
+    if (!worker) {
+      return NextResponse.json(
+        { success: false, message: "Worker not found" },
+        { status: 404 }
+      );
+    }
+
+    // Delete only today's salary transaction for this attendance
+    await SalaryTransaction.deleteMany({
+      workerId,
+      note: { $regex: /^Attendance marked/ },
+      date: { $gte: today, $lt: tomorrow },
+    });
+
+    // Calculate new amount
+    let creditAmount = 0;
+    if (newStatus.toLowerCase() === "present") creditAmount = worker.wageAmount;
+    else if (newStatus.toLowerCase() === "half") creditAmount = worker.wageAmount / 2;
+
+    if (creditAmount > 0) {
+      await SalaryTransaction.create({
+        ownerId,
+        workerId,
+        type: "credit",
+        amount: creditAmount,
+        note: `Attendance marked: ${newStatus}`,
+      });
+    }
 
     return NextResponse.json({ success: true, attendance: record });
   } catch (err) {

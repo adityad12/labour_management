@@ -10,31 +10,38 @@ export default function AddWorkerPage() {
   const [phone, setPhone] = useState('');
   const [wageType, setWageType] = useState('daily'); // default selection
   const [wageAmount, setWageAmount] = useState('');
+  const [hasBorrowed, setHasBorrowed] = useState(false); // New field
+  const [borrowedAmount, setBorrowedAmount] = useState(0); // New field
 
   const { data: session, status } = useSession();
   const router = useRouter();
 
-  // Redirect to login if unauthenticated
   useEffect(() => {
-    if (status === 'unauthenticated') {
-      router.push('/');
-    }
+    if (status === 'unauthenticated') router.push('/');
   }, [status, router]);
+
+  function isValidIndianPhone(phone) {
+    const regex = /^[6-9]\d{9}$/; 
+    return regex.test(phone);
+  }
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-
     try {
-      // Step 1: Check if phone already exists
+      if (!isValidIndianPhone(phone)) {
+        alert("Please enter a valid 10-digit Indian mobile number");
+        return;
+      }
+
+      // Check if phone already exists
       const checkRes = await fetch(`/api/workers?phone=${phone}`);
       const checkData = await checkRes.json();
-
       if (checkData.exists) {
         alert("Phone number already registered!");
         return;
       }
 
-      // Step 2: Register worker
+      // Register worker
       const res = await fetch('/api/workers', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -43,18 +50,15 @@ export default function AddWorkerPage() {
           lastName,
           phone,
           wageType,
-          wageAmount: Number(wageAmount)
+          wageAmount: Number(wageAmount),
+          borrowedAmount: hasBorrowed ? Number(borrowedAmount) : 0 // Pass borrowed amount
         }),
         credentials: 'include',
       });
 
       const data = await res.json();
-
-      if (res.ok && data.success) {
-        router.push('/dashboard');
-      } else {
-        alert(data.error || 'Worker registration failed');
-      }
+      if (res.ok && data.success) router.push('/dashboard');
+      else alert(data.error || 'Worker registration failed');
     } catch (error) {
       console.error('Error registering worker:', error);
       alert('Something went wrong.');
@@ -62,20 +66,12 @@ export default function AddWorkerPage() {
   };
 
   if (status === 'loading') return <p className="text-center text-black mt-20">Loading...</p>;
-  if (!session) {
-    return (
-      <p className="text-center text-black mt-20">
-        Please log in to register a worker.
-      </p>
-    );
-  }
+  if (!session) return <p className="text-center text-black mt-20">Please log in to register a worker.</p>;
 
   return (
     <form onSubmit={handleSubmit}>
       <div className="max-w-md mx-auto mt-20 p-8 border border-gray-300 rounded-lg shadow-md bg-white">
-        <h2 className="text-2xl font-semibold mb-6 text-center text-black">
-          Register Worker
-        </h2>
+        <h2 className="text-2xl font-semibold mb-6 text-center text-black">Register Worker</h2>
 
         {/* First Name */}
         <div className="mb-4">
@@ -121,29 +117,19 @@ export default function AddWorkerPage() {
             <button
               type="button"
               onClick={() => setWageType('daily')}
-              className={`w-1/2 mr-2 py-3 px-4 rounded-lg shadow text-black text-lg font-semibold transition ${
-                wageType === 'daily' ? 'bg-blue-500' : 'bg-white hover:bg-blue-500'
-              }`}
-            >
-              Daily Wage
-            </button>
+              className={`w-1/2 py-3 px-4 rounded-lg shadow text-black text-lg font-semibold transition ${wageType === 'daily' ? 'bg-blue-500' : 'bg-white hover:bg-blue-500'}`}
+            >Daily Wage</button>
             <button
               type="button"
               onClick={() => setWageType('monthly')}
-              className={`w-1/2 mr-2 py-3 px-4 rounded-lg shadow text-black text-lg font-semibold transition ${
-                wageType === 'monthly' ? 'bg-blue-500' : 'bg-white hover:bg-blue-500'
-              }`}
-            >
-              Monthly Wage
-            </button>
+              className={`w-1/2 py-3 px-4 rounded-lg shadow text-black text-lg font-semibold transition ${wageType === 'monthly' ? 'bg-blue-500' : 'bg-white hover:bg-blue-500'}`}
+            >Monthly Wage</button>
           </div>
         </div>
 
         {/* Wage Amount */}
         <div className="mb-4">
-          <label className="block text-sm font-medium text-black mb-1">
-            Wage Amount ({wageType === 'daily' ? '₹ per day' : '₹ per month'})
-          </label>
+          <label className="block text-sm font-medium text-black mb-1">Wage Amount ({wageType === 'daily' ? '₹ per day' : '₹ per month'})</label>
           <input
             type="number"
             min="0"
@@ -154,13 +140,39 @@ export default function AddWorkerPage() {
           />
         </div>
 
+        {/* Borrow Money */}
+        <div className="mb-4">
+          <label className="block text-sm font-medium text-black mb-1">Has the worker already borrowed money?</label>
+          <div className="flex gap-4 mb-2">
+            <button
+              type="button"
+              onClick={() => setHasBorrowed(true)}
+              className={`py-2 px-4 rounded ${hasBorrowed ? 'bg-blue-500 text-white' : 'bg-gray-200 text-black'}`}
+            >Yes</button>
+            <button
+              type="button"
+              onClick={() => { setHasBorrowed(false); setBorrowedAmount(0); }}
+              className={`py-2 px-4 rounded ${!hasBorrowed ? 'bg-blue-500 text-white' : 'bg-gray-200 text-black'}`}
+            >No</button>
+          </div>
+          {hasBorrowed && (
+            <input
+              type="number"
+              min="0"
+              placeholder="Enter borrowed amount"
+              className="w-full border border-gray-300 px-4 py-2 rounded text-black"
+              value={borrowedAmount}
+              onChange={(e) => setBorrowedAmount(e.target.value)}
+              required
+            />
+          )}
+        </div>
+
         {/* Submit */}
         <button
           type="submit"
           className="w-full bg-blue-700 text-white py-2 mt-4 rounded hover:bg-blue-800 transition"
-        >
-          Register Worker
-        </button>
+        >Register Worker</button>
       </div>
     </form>
   );

@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { getToken } from "next-auth/jwt";
 import dbConnect from "@/lib/dbConnect";
 import Worker from "@/models/worker";
+import BorrowTransaction from "@/models/borrowTransaction";
 
 const secret = process.env.NEXTAUTH_SECRET;
 
@@ -54,7 +55,7 @@ export async function POST(req) {
       );
     }
 
-    const { firstName, lastName, phone, wageType, wageAmount } = await req.json();
+    const { firstName, lastName, phone, wageType, wageAmount, borrowedAmount } = await req.json();
 
     if (!firstName || !lastName || !phone || !wageType || !wageAmount) {
       return NextResponse.json(
@@ -71,6 +72,10 @@ export async function POST(req) {
       );
     }
 
+    // Ensure borrowedAmount is a valid number, default to 0
+    const borrowed = Number(borrowedAmount ?? 0);
+
+    // Create the worker
     const newWorker = await Worker.create({
       OwnerId: token.sub,
       firstName,
@@ -78,7 +83,18 @@ export async function POST(req) {
       phone,
       wageType,
       wageAmount: Number(wageAmount),
+      borrowedAmount: borrowed,
     });
+
+    // If borrowedAmount > 0, create a borrow transaction
+    if (borrowed > 0) {
+      await BorrowTransaction.create({
+        workerId: newWorker._id,
+        amount: borrowed,
+        note: "Initial borrowed amount",
+        date: new Date(),
+      });
+    }
 
     return NextResponse.json({ success: true, workerId: newWorker._id.toString() });
   } catch (err) {
