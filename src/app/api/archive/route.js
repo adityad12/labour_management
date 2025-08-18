@@ -9,7 +9,7 @@ export async function GET(request) {
   try {
     const token = await getToken({ req: request, secret });
     if (!token) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+      return NextResponse.json({ success: false, error: "Unauthorized" }, { status: 401 });
     }
 
     await dbConnect();
@@ -17,10 +17,11 @@ export async function GET(request) {
     const archivedWorkers = await ArchivedWorker.find().sort({ createdAt: -1 });
 
     return NextResponse.json({
+      success: true,
       archivedWorkers,
     });
   } catch (error) {
     console.error("Error fetching archived data:", error);
-    return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
+    return NextResponse.json({ success: false, error: "Internal Server Error" }, { status: 500 });
   }
 }
