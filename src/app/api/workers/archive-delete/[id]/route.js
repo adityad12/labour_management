@@ -4,7 +4,6 @@ import dbConnect from "@/lib/dbConnect";
 import Worker from "@/models/worker";
 import Attendance from "@/models/attendance";
 import ArchivedWorker from "@/models/archivedWorker";
-import ArchivedAttendance from "@/models/archivedAttendance";
 import { getToken } from "next-auth/jwt";
 
 const secret = process.env.NEXTAUTH_SECRET;
