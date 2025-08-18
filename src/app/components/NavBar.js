@@ -27,24 +27,22 @@ export default function Navbar() {
   return (
     <>
       {!session ? (
-        <header className="flex justify-between items-center px-6 py-4 shadow-md bg-white">
-          <Link href="/dashboard" className="text-2xl font-bold text-blue-700">
-            FarmEasy
-          </Link>
-          <div className="flex items-center space-x-4">
-            <Link
-              href="/owner/login"
-              className="px-4 py-2 border border-blue-700 rounded hover:bg-blue-700 hover:text-white transition"
-            >
-              Login
-            </Link>
-            <Link
-              href="/owner/register"
-              className="px-4 py-2 bg-blue-700 text-white rounded hover:bg-blue-800 transition"
-            >
-              Register
-            </Link>
-          </div>
+        <header className="flex justify-between items-center px-6 py-4 shadow-md bg-white"> 
+          <Link href="/dashboard" className="text-2xl font-bold text-blue-700"> 
+            FarmEasy 
+          </Link> 
+            <div className="space-x-4"> 
+              <Link 
+                href="/owner/login" 
+                className="text-blue-700 font-medium">
+                Login
+              </Link> 
+              <Link 
+                href="/owner/register" 
+                className="text-blue-700 font-medium">
+                Register
+              </Link> 
+            </div> 
         </header>
       ) : (
         <header className="bg-white shadow-md px-6 py-4">
@@ -64,7 +62,7 @@ export default function Navbar() {
                   Hello, {session.user.name || session.user.email}
                 </span>
                 <button
-                  onClick={() => signOut()}
+                  onClick={() => signOut({ callbackUrl: '/' })}
                   className="px-3 py-1 bg-red-600 text-white rounded hover:bg-red-700 transition"
                 >
                   Logout
@@ -108,7 +106,7 @@ export default function Navbar() {
               <span className="font-medium">Hello, {session.user.name || session.user.email}</span>
               <NavLinks />
               <button
-                onClick={() => signOut()}
+                onClick={() => signOut({ callbackUrl: '/' })}
                 className="px-3 py-1 bg-red-600 text-white rounded hover:bg-red-700 transition"
               >
                 Logout
