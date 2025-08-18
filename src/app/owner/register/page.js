@@ -48,8 +48,13 @@ export default function RegisterPage() {
     body: JSON.stringify({ firstName, lastName, organisation, phone, email, password }),
   });
 
-    if (res.ok) await signIn("credentials", { email, password, redirect: true, callbackUrl: "/" });
-    else alert("Registration failed");
+    const data = await res.json();
+
+    if (res.ok) {
+      await signIn("credentials", { email, password, redirect: true, callbackUrl: "/" });
+    } else {
+      alert(data.message || "Registration failed");
+    }
   };
 
   return (

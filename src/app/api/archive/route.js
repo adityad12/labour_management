@@ -14,7 +14,10 @@ export async function GET(request) {
 
     await dbConnect();
 
-    const archivedWorkers = await ArchivedWorker.find().sort({ createdAt: -1 });
+    // Fetch only archived workers for this owner
+    const archivedWorkers = await ArchivedWorker
+      .find({ OwnerId: token.sub }) // filter by owner
+      .sort({ createdAt: -1 });
 
     return NextResponse.json({
       success: true,
