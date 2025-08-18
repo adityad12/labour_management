@@ -33,7 +33,7 @@ export default function Navbar() {
       <>
       {!session ? (
         <header className="flex justify-between items-center px-6 py-4 shadow-md bg-white">
-          <Link href="/" className="text-2xl font-bold text-blue-700">
+          <Link href="/dashboard" className="text-2xl font-bold text-blue-700">
             FarmEasy
           </Link>
             <div className="space-x-4">
@@ -45,7 +45,7 @@ export default function Navbar() {
         <header className="bg-white shadow-md px-6 py-4">
                 <div className="flex justify-between items-center">
                   {/* Brand */}
-                  <Link href="/" className="text-2xl font-bold text-blue-700">
+                  <Link href="/dashboard" className="text-2xl font-bold text-blue-700">
                     FarmEasy
                   </Link>
         

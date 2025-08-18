@@ -13,11 +13,10 @@ export async function GET(request) {
     }
 
     await dbConnect();
-    
+
     const archivedWorkers = await ArchivedWorker.find().sort({ createdAt: -1 });
 
     return NextResponse.json({
-      archivedAttendances,
       archivedWorkers,
     });
   } catch (error) {

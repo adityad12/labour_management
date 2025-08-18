@@ -14,7 +14,7 @@ export default function ArchivePage() {
     archivedAttendances: [],
     archivedWorkers: [],
   });
-  const [deleteMode, setDeleteMode] = useState(false); // 👈 toggle state
+  const [deleteMode, setDeleteMode] = useState(false); // toggle state
 
   useEffect(() => {
     if (status === "unauthenticated") router.push("/owner/login");
@@ -61,6 +61,13 @@ export default function ArchivePage() {
     }
   }
 
+  // Hide delete mode if no workers
+  useEffect(() => {
+    if (archivedData.archivedWorkers.length === 0 && deleteMode) {
+      setDeleteMode(false);
+    }
+  }, [archivedData.archivedWorkers.length, deleteMode]);
+
   if (loading) return <p className="text-center text-black mt-6">Loading...</p>;
   if (error) return <p className="text-center text-red-500 mt-6">Error: {error}</p>;
 
@@ -69,16 +76,18 @@ export default function ArchivePage() {
       <div className="flex items-center justify-between mb-4 flex-wrap">
         <h1 className="text-2xl font-bold text-black">Workers List :</h1>
 
-        {/* Toggle delete mode */}
-        <button
-          onClick={() => setDeleteMode((prev) => !prev)}
-          className={`p-2 rounded ${
-            deleteMode ? "bg-red-200 hover:bg-red-300" : "bg-gray-100 hover:bg-gray-200"
-          }`}
-          title="Toggle Delete Mode"
-        >
-          <TrashIcon className="w-6 h-6 text-red-600" />
-        </button>
+        {/* Toggle delete mode - only show if there are archived workers */}
+        {archivedData.archivedWorkers.length > 0 && (
+          <button
+            onClick={() => setDeleteMode((prev) => !prev)}
+            className={`p-2 rounded ${
+              deleteMode ? "bg-red-200 hover:bg-red-300" : "bg-gray-100 hover:bg-gray-200"
+            }`}
+            title="Toggle Delete Mode"
+          >
+            <TrashIcon className="w-6 h-6 text-red-600" />
+          </button>
+        )}
       </div>
 
       {archivedData.archivedWorkers.length === 0 ? (
