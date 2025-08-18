@@ -2,19 +2,39 @@
 
 import { RadialBarChart, RadialBar, PolarAngleAxis } from "recharts";
 
-// Updated util inside this file (or import from utils)
+// Helper to get Monday of the current week
+function getMonday(d) {
+  const date = new Date(d);
+  const day = date.getDay();
+  const diff = day === 0 ? -6 : 1 - day; // Sunday = 0, Monday = 1
+  date.setDate(date.getDate() + diff);
+  date.setHours(0, 0, 0, 0);
+  return date;
+}
+
+// Filter attendance for the current week (Monday → Sunday)
 function getWeeklyAttendance(attendance = []) {
+  const today = new Date();
+  const monday = getMonday(today);
+  const sunday = new Date(monday);
+  sunday.setDate(monday.getDate() + 6);
+  sunday.setHours(23, 59, 59, 999);
+
   let present = 0,
     half = 0,
     absent = 0;
 
   attendance.forEach((a) => {
-    if (a.status === "present") present++;
-    else if (a.status === "half") half++;
-    else if (a.status === "absent") absent++;
+    const date = new Date(a.date); // assuming attendance has a `date` field
+    if (date >= monday && date <= sunday) {
+      if (a.status === "present") present++;
+      else if (a.status === "half") half++;
+      else if (a.status === "absent") absent++;
+    }
   });
 
-  return { present, half, absent, total: attendance.length };
+  const total = present + half + absent;
+  return { present, half, absent, total };
 }
 
 export default function WeeklyAttendanceChart({ worker }) {
@@ -22,17 +42,14 @@ export default function WeeklyAttendanceChart({ worker }) {
     worker.attendance || []
   );
 
-  // Score: present = 1, half = 0.5
   const score = present + half * 0.5;
-
-  // Prevent divide by zero
   const percentage = total > 0 ? Math.round((score / total) * 100) : 0;
 
   const data = [
     {
       name: "Attendance",
       value: percentage,
-      fill: "#22c55e", // green
+      fill: "#22c55e",
     },
   ];
 
