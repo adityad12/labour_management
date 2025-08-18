@@ -25,7 +25,12 @@ export default function ArchivePage() {
 
     async function fetchData() {
       try {
-        const response = await fetch("/api/archive", { credentials: "include" });
+        const response = await fetch("/api/archive", {
+          method: "GET",
+          headers: { "Content-Type": "application/json" },
+          credentials: "include",
+        });
+
         if (!response.ok) throw new Error("Failed to fetch archived data");
 
         const data = await response.json();
