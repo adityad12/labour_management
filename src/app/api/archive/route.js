@@ -5,9 +5,14 @@ import ArchivedWorker from "@/models/archivedWorker";
 
 const secret = process.env.NEXTAUTH_SECRET;
 
-export async function GET(request) {
+export async function GET(req) {
   try {
-    const token = await getToken({ req: request, secret });
+    const token = await getToken({
+      req,
+      secret,
+      secureCookie: process.env.NODE_ENV === "production",
+    });
+
     if (!token) {
       return NextResponse.json({ success: false, error: "Unauthorized" }, { status: 401 });
     }
