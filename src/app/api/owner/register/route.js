@@ -17,19 +17,28 @@ export async function POST(req) {
       );
     }
 
-    // Check if user already exists
-    const existingUser = await User.findOne({ email });
-    if (existingUser) {
+    // Check email separately
+    const existingEmail = await User.findOne({ email });
+    if (existingEmail) {
       return NextResponse.json(
         { message: "User already exists" },
-        { status: 400 }
+        { status: 409 }
+      );
+    }
+
+    // Check phone separately
+    const existingPhone = await User.findOne({ phone });
+    if (existingPhone) {
+      return NextResponse.json(
+        { message: "Phone number already registered" },
+        { status: 409 }
       );
     }
 
     // Hash password
     const hashedPassword = await hash(password, 10);
 
-    // Create new user using Mongoose
+    // Create new user
     const newUser = await User.create({
       firstName,
       lastName,
