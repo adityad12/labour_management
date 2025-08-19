@@ -146,7 +146,7 @@ export default function SalaryPage() {
                       const statusText = a.note.split(": ")[1];
                       const displayStatus =
                         statusText.toLowerCase() === "half" ? "Half Day" : statusText;
-                      return `${a.workerId.firstName} ${a.workerId.lastName} earned ₹${a.amount} (Attendance marked: ${displayStatus})`;
+                      return `${a.workerId.firstName} ${a.workerId.lastName} earned ₹${a.amount} (Attendance marked: ${displayStatus}) (Pending Payout)`;
                     })()
                   : a.type === "debit"
                   ? `Paid ₹${a.amount} to ${a.workerId.firstName} ${a.workerId.lastName}`

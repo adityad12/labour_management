@@ -182,7 +182,7 @@ useEffect(() => {
         if (a.transactionType === "debit") {
           text = `Paid ₹${a.amount.toLocaleString("en-IN")} to ${a.worker?.firstName || "Worker"}`;
         } else {
-          text = `${a.worker?.firstName || "Worker"} earned ₹${a.amount.toLocaleString("en-IN")} (${a.note || "Salary"})`;
+          text = `${a.worker?.firstName || "Worker"} earned ₹${a.amount.toLocaleString("en-IN")} (${a.note || "Salary"}) (Pending Payout)`;
         }
       } else if (a.type === "borrow") {
         if (a.transactionType === "repay") {

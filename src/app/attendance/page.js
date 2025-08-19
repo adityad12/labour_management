@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useState, useEffect } from "react";
@@ -17,7 +16,6 @@ export default function AttendancePage() {
   const [showCards, setShowCards] = useState(false);
   const [workersAttendance, setWorkersAttendance] = useState([]);
 
-
   const today = new Date();
   const formattedDate = today.toLocaleDateString("en-IN", {
     weekday: "long",
@@ -26,7 +24,7 @@ export default function AttendancePage() {
     day: "numeric",
   });
 
-  // Fetch workers and today's attendance
+  // --- Fetch all workers + today's attendance
   useEffect(() => {
     async function fetchData() {
       try {
@@ -42,13 +40,13 @@ export default function AttendancePage() {
           const attendanceMap = {};
 
           // Init all as "Not Marked Yet"
-          dataWorkers.workers.forEach(worker => {
+          dataWorkers.workers.forEach((worker) => {
             attendanceMap[worker._id] = "Not Marked Yet";
           });
 
           // Override with today's attendance if available
           if (dataAttendance.success && dataAttendance.attendance) {
-            dataAttendance.attendance.forEach(a => {
+            dataAttendance.attendance.forEach((a) => {
               attendanceMap[a.workerId] = a.status;
             });
           }
@@ -65,9 +63,26 @@ export default function AttendancePage() {
     fetchData();
   }, [formattedDate]);
 
-  // Mark attendance (only once per day)
+  // --- Fetch weekly attendance for all workers (charts)
+  const fetchWorkersAttendance = async () => {
+    try {
+      const res = await fetch("/api/workers/attendance/all-workers", {
+        credentials: "include",
+      });
+      const data = await res.json();
+      setWorkersAttendance(data);
+    } catch (err) {
+      console.error("Error fetching attendance:", err);
+    }
+  };
+
+  useEffect(() => {
+    fetchWorkersAttendance();
+  }, []);
+
+  // --- Mark attendance
   const markAttendance = async (id, status) => {
-    setAttendance(prev => ({ ...prev, [id]: "Updating..." }));
+    setAttendance((prev) => ({ ...prev, [id]: "Updating..." }));
 
     try {
       const res = await fetch("/api/attendance", {
@@ -81,7 +96,7 @@ export default function AttendancePage() {
 
       if (!data.success) {
         console.error("Failed:", data.message);
-        setAttendance(prev => {
+        setAttendance((prev) => {
           const copy = { ...prev };
           copy[id] = "Not Marked Yet";
           return copy;
@@ -89,33 +104,23 @@ export default function AttendancePage() {
         return;
       }
 
-      setAttendance(prev => ({
+      // ✅ Update UI for that worker
+      setAttendance((prev) => ({
         ...prev,
         [id]: status,
       }));
+
+      // ✅ Re-fetch weekly attendance (update radial chart)
+      fetchWorkersAttendance();
     } catch (err) {
       console.error(err);
-      setAttendance(prev => {
+      setAttendance((prev) => {
         const copy = { ...prev };
         copy[id] = "Not Marked Yet";
         return copy;
       });
     }
   };
-
-  useEffect(() => {
-    const fetchWorkersAttendance = async () => {
-      try {
-        const res = await fetch("/api/workers/attendance/all-workers"); // ✅ correct endpoint
-        const data = await res.json();
-        setWorkersAttendance(data);
-      } catch (err) {
-        console.error("Error fetching attendance:", err);
-      }
-    };
-
-    fetchWorkersAttendance();
-  }, []);
 
   if (loading) return <p className="text-center mt-10">Loading workers...</p>;
   if (!workers || workers.length === 0)
@@ -157,7 +162,7 @@ export default function AttendancePage() {
           centeredSlides
           className="w-full max-w-md"
         >
-          {workers.map(worker => (
+          {workers.map((worker) => (
             <SwiperSlide key={worker._id}>
               <div className="bg-white border border-black my-10 shadow-2xl rounded-xl p-8 flex flex-col items-center max-w-md mx-auto">
                 <h2 className="text-xl text-black font-semibold mb-1">
@@ -173,7 +178,7 @@ export default function AttendancePage() {
                 {attendance[worker._id] === "Not Marked Yet" ||
                 attendance[worker._id] === "Updating..." ? (
                   <div className="flex flex-col sm:flex-row gap-3 justify-center items-center">
-                    {["Present", "Half", "Absent"].map(type => {
+                    {["Present", "Half", "Absent"].map((type) => {
                       let color =
                         type === "Present"
                           ? "green"
@@ -212,13 +217,15 @@ export default function AttendancePage() {
           ))}
         </Swiper>
       )}
-      <h2 className="text-xl font-semibold mb-4 text-black mt-10 text-center">Weekly Attendance Charts</h2>
+
+      <h2 className="text-xl font-semibold mb-4 text-black mt-10 text-center">
+        Weekly Attendance Charts
+      </h2>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 mt-10">
         {/* Render weekly attendance charts for each worker */}
         {workersAttendance?.workers?.map((worker) => (
           <WeeklyAttendanceChart key={worker._id} worker={worker} />
         ))}
-
       </div>
 
       {/* Edit link */}

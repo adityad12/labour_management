@@ -7,7 +7,7 @@ const secret = process.env.NEXTAUTH_SECRET;
 
 export async function GET(req) {
   try {
-    const token = await getToken({ req, secret });
+    const token = await getToken({ req, secret, secureCookie: process.env.NODE_ENV === "production", });
     if (!token?.sub) {
       return new Response(JSON.stringify({ success: false, message: "Unauthorized" }), { status: 401 });
     }

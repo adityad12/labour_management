@@ -10,7 +10,7 @@ export async function POST(req, { params }) {
     const { id } =await params;
     await dbConnect();
 
-    const token = await getToken({ req, secret });
+    const token = await getToken({ req, secret, secureCookie: process.env.NODE_ENV === "production", });
     if (!token) {
       return Response.json({ success: false, message: "Unauthorized" }, { status: 401 });
     }
