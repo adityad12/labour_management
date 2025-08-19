@@ -1,5 +1,7 @@
 "use client";
-import { useEffect, useState } from "react";
+import { use, useEffect, useState } from "react";
+import { useSession } from "next-auth/react";
+import Router from "next/router";
 
 export default function SalaryPage() {
   const [workers, setWorkers] = useState([]);
@@ -10,6 +12,13 @@ export default function SalaryPage() {
   const [activities, setActivities] = useState([]);
   const [limit, setLimit] = useState(5); // can be number or "all"
   const [refresh, setRefresh] = useState(false);
+
+  const router = useRouter();
+  const { data: session, status } = useSession(); 
+
+    useEffect(() => {
+    if (status === "unauthenticated") router.push("/owner/login");
+  }, [status, router]);
 
   // Fetch workers
   useEffect(() => {

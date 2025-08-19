@@ -147,13 +147,14 @@ export default function RegisterPage() {
     >
       Register
     </button>
-  </div>
-        <p className="mt-4 text-sm text-center text-gray-600">
+    <p className="mt-4 text-sm text-center text-gray-600">
         Existing Account?{' '}
         <Link href="/owner/login" className="text-blue-600 hover:underline">
           Login
         </Link>
-      </p>
+      </p>  
+  </div>
+        
 
 </form>
 

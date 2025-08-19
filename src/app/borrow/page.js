@@ -22,7 +22,7 @@ export default function BorrowRepayForm() {
   const [limit, setLimit] = useState(5); // 5,10,20,50 or "all"
 
   useEffect(() => {
-    if (status === "unauthenticated") router.push("/");
+    if (status === "unauthenticated") router.push("/owner/login");
   }, [status, router]);
 
   // Fetch workers
