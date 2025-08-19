@@ -1,7 +1,7 @@
 "use client";
 import { use, useEffect, useState } from "react";
 import { useSession } from "next-auth/react";
-import Router from "next/router";
+import { useRouter } from "next/navigation";
 
 export default function SalaryPage() {
   const [workers, setWorkers] = useState([]);
