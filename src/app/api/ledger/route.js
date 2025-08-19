@@ -1,5 +1,7 @@
 // /app/api/ledger/route.js
 import { NextResponse } from "next/server";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/auth"; // adjust if path is different
 import dbConnect from "@/lib/dbConnect";
 import SalaryTransaction from "@/models/salaryTransaction";
 import BorrowTransaction from "@/models/borrowTransaction";
@@ -8,18 +10,47 @@ export async function GET(request) {
   await dbConnect();
 
   try {
+    // 🔐 Get logged in user
+    const session = await getServerSession(authOptions);
+    if (!session || !session.user?.id) {
+      return NextResponse.json(
+        { success: false, error: "Unauthorized" },
+        { status: 401 }
+      );
+    }
+
+    const ownerId = session.user.id; // matches your schema field
+
     const { searchParams } = new URL(request.url);
     const workerId = searchParams.get("workerId");
-    const category = searchParams.get("category") || "both"; // salary, borrow, both
+    const category = searchParams.get("category") || "both"; // salary | borrow | both
     const limitParam = searchParams.get("limit") || "10";
 
+    const startDate = searchParams.get("startDate");
+    const endDate = searchParams.get("endDate");
+
+    // --- Limit Handling ---
     let limit = limitParam === "all" ? 0 : parseInt(limitParam, 10);
+
+    // --- Date Filter ---
+    let dateFilter = {};
+    if (startDate || endDate) {
+      dateFilter.date = {};
+      if (startDate) dateFilter.date.$gte = new Date(startDate);
+      if (endDate) {
+        let end = new Date(endDate);
+        end.setHours(23, 59, 59, 999); // include full endDate
+        dateFilter.date.$lte = end;
+      }
+    }
 
     let transactions = [];
 
     // --- Salary Transactions ---
     if (category === "salary" || category === "both") {
-      const salaryQuery = workerId ? { workerId } : {};
+      const salaryQuery = { ownerId, ...dateFilter };
+      if (workerId) salaryQuery.workerId = workerId;
+
       const salaryTxns = await SalaryTransaction.find(salaryQuery)
         .populate("workerId", "firstName lastName")
         .sort({ date: -1 })
@@ -29,15 +60,17 @@ export async function GET(request) {
       transactions = transactions.concat(
         salaryTxns.map((t) => ({
           ...t,
-          category: "salary",   // identify category
-          type: t.type,         // already "credit" | "debit"
+          category: "salary",
+          type: t.type, // already "credit" | "debit"
         }))
       );
     }
 
     // --- Borrow Transactions ---
     if (category === "borrow" || category === "both") {
-      const borrowQuery = workerId ? { workerId } : {};
+      const borrowQuery = { ownerId, ...dateFilter };
+      if (workerId) borrowQuery.workerId = workerId;
+
       const borrowTxns = await BorrowTransaction.find(borrowQuery)
         .populate("workerId", "firstName lastName")
         .sort({ date: -1 })
@@ -48,10 +81,7 @@ export async function GET(request) {
         borrowTxns.map((t) => ({
           ...t,
           category: "borrow",
-          // normalize:
-          // borrow -> debit (money going out)
-          // repay -> credit (money coming in)
-          type: t.type === "borrow" ? "debit" : "credit",
+          type: t.type === "borrow" ? "debit" : "credit", // normalize
         }))
       );
     }
@@ -67,6 +97,9 @@ export async function GET(request) {
     return NextResponse.json({ success: true, transactions });
   } catch (err) {
     console.error(err);
-    return NextResponse.json({ success: false, error: err.message });
+    return NextResponse.json(
+      { success: false, error: err.message },
+      { status: 500 }
+    );
   }
 }
