@@ -13,7 +13,7 @@ export async function POST(req, { params }) {
     await dbConnect();
 
     // ✅ Get owner from token
-    const token = await getToken({ req, secret });
+    const token = await getToken({ req, secret, secureCookie: process.env.NODE_ENV === "production", });
     if (!token) {
       return Response.json({ success: false, message: "Unauthorized" }, { status: 401 });
     }

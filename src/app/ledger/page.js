@@ -105,7 +105,7 @@ export default function LedgerPage() {
                   : t.type === "credit"
                   ? `${t.workerId?.firstName || "Worker"} ${t.workerId?.lastName || ""} earned ₹${t.amount} (${
                       t.note || "Salary"
-                    })`
+                    }) (Pending Payout)`
                   : `Salary paid ₹${t.amount} to ${
                       t.workerId?.firstName || "Worker"
                     } ${t.workerId?.lastName || ""}` }

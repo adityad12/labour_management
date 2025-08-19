@@ -62,5 +62,5 @@ export const authOptions = {
     signIn: "/auth/signin",
   },
 
-  debug: true,
+  debug: process.env.NODE_ENV === "development"
 };
