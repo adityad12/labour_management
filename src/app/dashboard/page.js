@@ -84,34 +84,26 @@ export default function Dashboard() {
   }, [status]);
 
   // Fetch recent activity (salary + borrow)
-  useEffect(() => {
-    async function fetchRecentActivities() {
-      try {
-        const [salaryRes, borrowRes] = await Promise.all([
-          fetch("/api/salary/recent?limit=5", { credentials: "include" }),
-          fetch("/api/borrow/transactions?limit=5", { credentials: "include" }),
-        ]);
+useEffect(() => {
+  async function fetchRecentActivities() {
+    try {
+      const res = await fetch("/api/recent-activities?limit=5", { credentials: "include" });
+      const data = await res.json();
 
-        const [salaryData, borrowData] = await Promise.all([
-          salaryRes.json(),
-          borrowRes.json(),
-        ]);
-
-        if (salaryData.success && borrowData.success) {
-          // Merge both arrays
-          const combined = [...salaryData.recent, ...borrowData.transactions];
-          // Sort by date descending
-          combined.sort((a, b) => new Date(b.date) - new Date(a.date));
-          // Take latest 5
-          setRecentActivities(combined.slice(0, 5));
-        }
-      } catch (err) {
-        console.error(err);
+      // ✅ API returns array directly, so just set it
+      if (Array.isArray(data)) {
+        setRecentActivities(data);
+      } else {
+        console.error("Unexpected response:", data);
       }
+    } catch (err) {
+      console.error(err);
     }
+  }
 
-    fetchRecentActivities();
-  }, []);
+  fetchRecentActivities();
+}, []);
+
 
   const handleAddWorker = () => router.push("/workers/add");
   const handleMarkAttendance = () => router.push("/attendance");
@@ -179,33 +171,51 @@ export default function Dashboard() {
 
         {/* Recent Activity */}
         <h2 className="text-lg font-semibold text-black mb-4">Recent Activity</h2>
-        <ul className="bg-white text-black border border-black shadow rounded-lg divide-y">
-          {recentActivities.length === 0 ? (
-            <li className="p-4 text-gray-500">No recent activity</li>
-          ) : (
-            recentActivities.map(a => {
-              let text = "";
-              if (a.type === "debit") {
-                text = `Paid ₹${a.amount.toLocaleString("en-IN")} to ${a.workerId?.firstName || "Worker"}`;
-              } else if (a.note?.toLowerCase().includes("attendance")) {
-                text = `${a.workerId?.firstName || "Worker"} earned ₹${a.amount.toLocaleString("en-IN")} (${a.note})`;
-              } else if (a.note?.toLowerCase().includes("borrow")) {
-                text = `${a.worker?.firstName || "Worker"} borrowed ₹${a.amount.toLocaleString("en-IN")}`;
-              } else if (a.note?.toLowerCase().includes("repay")) {
-                text = `${a.worker?.firstName || "Worker"} repaid ₹${a.amount.toLocaleString("en-IN")}`;
-              }
+<ul className="bg-white text-black border border-black shadow rounded-lg divide-y">
+  {recentActivities.length === 0 ? (
+    <li className="p-4 text-gray-500">No recent activity</li>
+  ) : (
+    recentActivities.map((a) => {
+      let text = "";
 
-              return (
-                <li key={a._id} className="p-4">
-                  <div className="text-black">{text}</div>
-                  <div className="text-xs text-gray-500">
-                    {new Date(a.date).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}
-                  </div>
-                </li>
-              );
-            })
-          )}
-        </ul>
+      if (a.type === "salary") {
+        if (a.transactionType === "debit") {
+          text = `Paid ₹${a.amount.toLocaleString("en-IN")} to ${a.worker?.firstName || "Worker"}`;
+        } else {
+          text = `${a.worker?.firstName || "Worker"} earned ₹${a.amount.toLocaleString("en-IN")} (${a.note || "Salary"})`;
+        }
+      } else if (a.type === "borrow") {
+        if (a.transactionType === "repay") {
+          text = `${a.worker?.firstName || "Worker"} ${a.worker?.lastName || ""} repaid ₹${a.amount.toLocaleString("en-IN")}`;
+        } else {
+          text = `${a.worker?.firstName || "Worker"} ${a.worker?.lastName || ""} borrowed ₹${a.amount.toLocaleString("en-IN")}`;
+          if (a.note?.startsWith("Initial")) {
+            text += " (Initial)";
+          }
+        }
+      } else if (a.type === "worker_archived") {
+        text = `${a.note}`;
+      } else if (a.type === "worker_deleted") {
+        text = `${a.note}`;
+      }else if (a.type === "worker_added") {
+        text = `${a.note}`;
+      }
+
+      return (
+        <li key={a._id} className="p-4">
+          <div className="text-black">{text}</div>
+          <div className="text-xs text-gray-500">
+            {new Date(a.date).toLocaleString("en-IN", {
+              dateStyle: "medium",
+              timeStyle: "short",
+            })}
+          </div>
+        </li>
+      );
+    })
+  )}
+</ul>
+
       </main>
     </div>
   );

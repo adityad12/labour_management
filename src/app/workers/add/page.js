@@ -57,7 +57,7 @@ export default function AddWorkerPage() {
       });
 
       const data = await res.json();
-      if (res.ok && data.success) router.push('/dashboard');
+      if (res.ok && data.success) router.push('/workers');
       else alert(data.error || 'Worker registration failed');
     } catch (error) {
       console.error('Error registering worker:', error);
@@ -119,11 +119,15 @@ export default function AddWorkerPage() {
               onClick={() => setWageType('daily')}
               className={`w-1/2 py-3 px-4 rounded-lg shadow text-black text-lg font-semibold transition ${wageType === 'daily' ? 'bg-blue-500' : 'bg-white hover:bg-blue-500'}`}
             >Daily Wage</button>
-            <button
-              type="button"
-              onClick={() => setWageType('monthly')}
-              className={`w-1/2 py-3 px-4 rounded-lg shadow text-black text-lg font-semibold transition ${wageType === 'monthly' ? 'bg-blue-500' : 'bg-white hover:bg-blue-500'}`}
-            >Monthly Wage</button>
+            {/* 
+              <button
+                type="button"
+                onClick={() => setWageType('monthly')}
+                className={`w-1/2 py-3 px-4 rounded-lg shadow text-black text-lg font-semibold transition ${wageType === 'monthly' ? 'bg-blue-500' : 'bg-white hover:bg-blue-500'}`}
+              >
+                Monthly Wage
+              </button>
+              */}
           </div>
         </div>
 

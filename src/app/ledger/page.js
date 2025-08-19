@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 
 export default function LedgerPage() {
   const [workers, setWorkers] = useState([]);
-  const [selectedWorker, setSelectedWorker] = useState("");
+  const [selectedWorker, setSelectedWorker] = useState("all"); // default all workers
   const [transactionType, setTransactionType] = useState("both"); // "salary" | "borrow" | "both"
   const [limit, setLimit] = useState(10);
   const [transactions, setTransactions] = useState([]);
@@ -20,18 +20,17 @@ export default function LedgerPage() {
 
   // Fetch transactions based on filters
   useEffect(() => {
-    if (!selectedWorker) {
-      setTransactions([]);
-      setLoading(false);
-      return;
-    }
-
     setLoading(true);
     const fetchLimit = limit === "all" ? "" : limit;
-    fetch(
-      `/api/ledger?workerId=${selectedWorker}&type=${transactionType}&limit=${fetchLimit}`,
-      { credentials: "include" }
-    )
+
+    const workerQuery =
+      selectedWorker === "all" ? "" : `&workerId=${selectedWorker}`;
+    const typeQuery =
+      transactionType === "both" ? "" : `&category=${transactionType}`;
+
+    fetch(`/api/ledger?limit=${fetchLimit}${workerQuery}${typeQuery}`, {
+      credentials: "include",
+    })
       .then((res) => res.json())
       .then((data) => {
         if (data.success) setTransactions(data.transactions);
@@ -52,7 +51,7 @@ export default function LedgerPage() {
           onChange={(e) => setSelectedWorker(e.target.value)}
           className="border border-gray-400 p-2 rounded text-black"
         >
-          <option value="">Select Worker</option>
+          <option value="all">All Workers</option>
           {workers.map((w) => (
             <option key={w._id} value={w._id}>
               {w.firstName} {w.lastName}
@@ -97,11 +96,19 @@ export default function LedgerPage() {
           {transactions.map((t) => (
             <li key={t._id} className="p-4">
               <p className="text-black">
-                {t.type === "borrow"
-                  ? t.note?.toLowerCase().includes("repay")
-                    ? `${t.worker?.firstName || "Worker"} repaid ₹${t.amount}`
-                    : `${t.worker?.firstName || "Worker"} borrowed ₹${t.amount}`
-                  : `Salary paid ₹${t.amount} `}
+                {t.category === "borrow"
+                  ? t.type === "credit"
+                    ? `${t.workerId?.firstName || "Worker"} ${t.workerId?.lastName || ""} repaid ₹${t.amount}`
+                    : `${t.workerId?.firstName || "Worker"} ${t.workerId?.lastName || ""} borrowed ₹${
+                        t.amount
+                      } (${t.note || ""})`
+                  : t.type === "credit"
+                  ? `${t.workerId?.firstName || "Worker"} ${t.workerId?.lastName || ""} earned ₹${t.amount} (${
+                      t.note || "Salary"
+                    })`
+                  : `Salary paid ₹${t.amount} to ${
+                      t.workerId?.firstName || "Worker"
+                    } ${t.workerId?.lastName || ""}` }
               </p>
               <div className="text-sm text-gray-500">
                 {new Date(t.date).toLocaleString("en-IN", {

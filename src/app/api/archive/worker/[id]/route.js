@@ -2,7 +2,8 @@
 import { NextResponse } from "next/server";
 import { getToken } from "next-auth/jwt";
 import dbConnect from "@/lib/dbConnect";
-import ArchivedWorker from "@/models/archivedWorker"; // ✅ use archivedWorker
+import ArchivedWorker from "@/models/archivedWorker";
+import RecentActivity from "@/models/recentActivity"; // ✅ import
 
 const secret = process.env.NEXTAUTH_SECRET;
 
@@ -23,7 +24,7 @@ export async function DELETE(req, { params }) {
       );
     }
 
-    const { id } = await params;
+    const { id } =await params;
 
     // Ensure the archived worker belongs to the logged-in owner
     const worker = await ArchivedWorker.findOne({
@@ -38,9 +39,25 @@ export async function DELETE(req, { params }) {
       );
     }
 
+    // Store worker details before deleting
+    const { firstName, lastName, _id } = worker;
+
+    // Delete permanently
     await ArchivedWorker.deleteOne({ _id: id });
 
-    return NextResponse.json({ success: true, message: "Worker deleted" });
+    // ✅ Add entry in RecentActivity
+    await RecentActivity.create({
+      ownerId: token.sub,
+      workerId: _id,
+      type: "worker_deleted",
+      note: `Permanently deleted ${firstName} ${lastName}`,
+      date: new Date(),
+    });
+
+    return NextResponse.json({
+      success: true,
+      message: "Worker permanently deleted",
+    });
   } catch (err) {
     console.error("DELETE ArchivedWorker Error:", err);
     return NextResponse.json(

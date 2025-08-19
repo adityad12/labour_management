@@ -51,7 +51,7 @@ export default function RegisterPage() {
     const data = await res.json();
 
     if (res.ok) {
-      await signIn("credentials", { email, password, redirect: true, callbackUrl: "/" });
+      await signIn("credentials", { email, password, redirect: true, callbackUrl: "/dashboard" });
     } else {
       alert(data.message || "Registration failed");
     }

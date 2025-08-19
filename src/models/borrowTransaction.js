@@ -1,10 +1,16 @@
-  import mongoose from "mongoose";
+import mongoose from "mongoose";
 
-  const BorrowTransactionSchema = new mongoose.Schema({
+const BorrowTransactionSchema = new mongoose.Schema(
+  {
+    ownerId: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true }, // ✅ add this
     workerId: { type: mongoose.Schema.Types.ObjectId, ref: "Worker", required: true },
-    amount: { type: Number, required: true, min: 0 },
-    note: { type: String, default: "Borrowed from owner" },
+    type: { type: String, enum: ["borrow", "repay"], required: true },
+    amount: { type: Number, required: true },
+    note: String,
     date: { type: Date, default: Date.now },
-  }, { timestamps: true });
+  },
+  { timestamps: true }
+);
 
-  export default mongoose.models.BorrowTransaction || mongoose.model("BorrowTransaction", BorrowTransactionSchema);
+export default mongoose.models.BorrowTransaction ||
+  mongoose.model("BorrowTransaction", BorrowTransactionSchema);

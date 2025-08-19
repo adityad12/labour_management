@@ -8,7 +8,7 @@ export default function SalaryPage() {
   const [message, setMessage] = useState("");
   const [duePayment, setDuePayment] = useState(null);
   const [activities, setActivities] = useState([]);
-  const [limit, setLimit] = useState(10); // can be number or "all"
+  const [limit, setLimit] = useState(5); // can be number or "all"
   const [refresh, setRefresh] = useState(false);
 
   // Fetch workers

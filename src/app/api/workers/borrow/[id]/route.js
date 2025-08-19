@@ -1,13 +1,21 @@
-// /app/api/workers/borrow/[id]/route.js
 import dbConnect from "@/lib/dbConnect";
 import Worker from "@/models/worker";
 import BorrowTransaction from "@/models/borrowTransaction";
+import { getToken } from "next-auth/jwt";
+
+const secret = process.env.NEXTAUTH_SECRET;
 
 export async function POST(req, { params }) {
   try {
-    const { id } = params;
+    const { id } =await params;
     await dbConnect();
-    const { amount } = await req.json();
+
+    const token = await getToken({ req, secret });
+    if (!token) {
+      return Response.json({ success: false, message: "Unauthorized" }, { status: 401 });
+    }
+
+    const { amount, reason } = await req.json(); // ✅ get reason from client
 
     if (!amount || amount <= 0) {
       return Response.json({ success: false, message: "Invalid amount" }, { status: 400 });
@@ -21,12 +29,14 @@ export async function POST(req, { params }) {
     worker.borrowedAmount += Number(amount);
     await worker.save();
 
-    // ✅ Create transaction log
+    // ✅ Create transaction log using reason
     await BorrowTransaction.create({
-      workerId: id,
-      amount: Number(amount),
-      note: "Borrowed from owner",
-    });
+    ownerId: token.sub,
+    workerId: id,
+    type: "borrow",
+    amount: Number(amount),
+    note: reason ? reason : "Borrowed from owner", // use reason if provided
+  });
 
     return Response.json({
       success: true,

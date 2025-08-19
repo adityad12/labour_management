@@ -7,6 +7,7 @@ import ArchivedWorker from "@/models/archivedWorker";
 import { getToken } from "next-auth/jwt";
 import borrowTransaction from "@/models/borrowTransaction";
 import salaryTransaction from "@/models/salaryTransaction";
+import RecentActivity from "@/models/recentActivity"; // ✅ import
 
 const secret = process.env.NEXTAUTH_SECRET;
 
@@ -20,19 +21,24 @@ export async function POST(req, context) {
       secureCookie: process.env.NODE_ENV === "production",
     });
     if (!token?.sub) {
-      return NextResponse.json({ success: false, message: "Unauthorized" }, { status: 401 });
+      return NextResponse.json(
+        { success: false, message: "Unauthorized" },
+        { status: 401 }
+      );
     }
 
-    const { id } = context.params;
+    const { id } =await context.params;
 
     // 1. Find the worker
     const worker = await Worker.findOne({ _id: id, OwnerId: token.sub });
     if (!worker) {
-      return NextResponse.json({ success: false, message: "Worker not found" }, { status: 404 });
+      return NextResponse.json(
+        { success: false, message: "Worker not found" },
+        { status: 404 }
+      );
     }
 
-
-    // 3. Archive worker
+    // 2. Archive worker
     await ArchivedWorker.create({
       originalId: worker._id,
       firstName: worker.firstName,
@@ -44,10 +50,20 @@ export async function POST(req, context) {
       archivedAt: new Date(),
     });
 
+    // 3. Delete related records
     await Worker.deleteOne({ _id: id });
     await Attendance.deleteMany({ workerId: id });
     await borrowTransaction.deleteMany({ workerId: id });
     await salaryTransaction.deleteMany({ workerId: id });
+
+    // 4. Log to RecentActivity ✅
+    await RecentActivity.create({
+      ownerId: token.sub,
+      workerId: worker._id,
+      type: "worker_archived",
+      note: `Archived ${worker.firstName} ${worker.lastName}`,
+      date: new Date(),
+    });
 
     return NextResponse.json({
       success: true,
@@ -55,6 +71,9 @@ export async function POST(req, context) {
     });
   } catch (err) {
     console.error(err);
-    return NextResponse.json({ success: false, message: "Server error: " + err.message }, { status: 500 });
+    return NextResponse.json(
+      { success: false, message: "Server error: " + err.message },
+      { status: 500 }
+    );
   }
 }

@@ -9,6 +9,7 @@ export default function BorrowRepayForm() {
   const [workers, setWorkers] = useState([]);
   const [selectedWorker, setSelectedWorker] = useState("");
   const [amount, setAmount] = useState("");
+  const [reason, setReason] = useState(""); // New state for borrow reason
   const [mode, setMode] = useState("borrow"); // "borrow" | "repay"
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState("");
@@ -18,7 +19,7 @@ export default function BorrowRepayForm() {
 
   // GLOBAL recent activities
   const [transactions, setTransactions] = useState([]);
-  const [limit, setLimit] = useState(10); // 5,10,20,50 or "all"
+  const [limit, setLimit] = useState(5); // 5,10,20,50 or "all"
 
   useEffect(() => {
     if (status === "unauthenticated") router.push("/");
@@ -74,14 +75,19 @@ export default function BorrowRepayForm() {
   // Handle submit
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!selectedWorker || !amount) {
-      setMessage("Please select a worker and enter an amount");
+    if (!selectedWorker || !amount || (mode === "borrow" && !reason.trim())) {
+      setMessage(
+        "Please select a worker, enter an amount" +
+          (mode === "borrow" ? ", and provide a reason" : "")
+      );
       return;
     }
 
     if (mode === "repay" && parseFloat(amount) > (currentBorrowed || 0)) {
       setMessage(
-        `Repay amount cannot exceed ₹${(currentBorrowed || 0).toLocaleString("en-IN")}`
+        `Repay amount cannot exceed ₹${(currentBorrowed || 0).toLocaleString(
+          "en-IN"
+        )}`
       );
       return;
     }
@@ -93,13 +99,14 @@ export default function BorrowRepayForm() {
       const res = await fetch(`/api/workers/${mode}/${selectedWorker}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ amount }),
+        body: JSON.stringify({ amount, reason: mode === "borrow" ? reason : undefined }),
       });
       const data = await res.json();
 
       if (data.success) {
         setMessage(`${mode === "borrow" ? "Borrow" : "Repay"} successful`);
         setAmount("");
+        setReason(""); // Reset reason after borrow
         setCurrentBorrowed(data.updatedBorrowedAmount ?? null);
         // refresh GLOBAL feed after a new transaction
         fetchGlobalTransactions();
@@ -172,6 +179,7 @@ export default function BorrowRepayForm() {
             </p>
           )}
 
+          {/* Amount Input */}
           <input
             type="number"
             placeholder="Enter Amount"
@@ -179,6 +187,18 @@ export default function BorrowRepayForm() {
             value={amount}
             onChange={(e) => setAmount(e.target.value)}
           />
+
+          {/* Reason Input only for borrow */}
+          {mode === "borrow" && (
+            <input
+              type="text"
+              placeholder="Enter reason"
+              className="w-full border text-black rounded-lg px-3 py-2"
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+              required
+            />
+          )}
 
           <button
             type="submit"
@@ -200,7 +220,9 @@ export default function BorrowRepayForm() {
           <h2 className="text-lg text-black font-semibold">Recent Borrow Transactions</h2>
           <select
             value={limit}
-            onChange={(e) => setLimit(e.target.value === "all" ? "all" : Number(e.target.value))}
+            onChange={(e) =>
+              setLimit(e.target.value === "all" ? "all" : Number(e.target.value))
+            }
             className="border rounded text-black px-2 py-1 text-sm"
           >
             {[5, 10, 20, 50, "all"].map((val) => (
@@ -216,7 +238,7 @@ export default function BorrowRepayForm() {
         ) : (
           <ul className="divide-y border rounded-lg">
             {transactions.map((t) => {
-              const isBorrow = (t.note || "").toLowerCase().includes("borrow");
+              const isBorrow = (t.type || "").toLowerCase().includes("borrow");
               const name = t.worker
                 ? `${t.worker.firstName} ${t.worker.lastName}`
                 : "Unknown worker";
@@ -232,10 +254,11 @@ export default function BorrowRepayForm() {
                   <div className="text-sm text-black">
                     {isBorrow ? (
                       <span>
-                        {name} borrowed{" "}
+                        {name} borrowed{" "} 
                         <span className="font-semibold">
                           ₹{t.amount.toLocaleString("en-IN")}
                         </span>
+                        {t.note ? ` (${t.note})` : ""}
                       </span>
                     ) : (
                       <span>
@@ -244,7 +267,7 @@ export default function BorrowRepayForm() {
                           ₹{t.amount.toLocaleString("en-IN")}
                         </span>
                       </span>
-                    )}
+                    )}  
                   </div>
                   <div className="text-xs text-gray-500">{when}</div>
                 </li>

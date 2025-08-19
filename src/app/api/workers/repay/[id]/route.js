@@ -1,13 +1,23 @@
-// /app/api/workers/repay/[id]//route.js
+// /app/api/workers/repay/[id]/route.js
 import dbConnect from "@/lib/dbConnect";
 import Worker from "@/models/worker";
 import BorrowTransaction from "@/models/borrowTransaction";
+import { getToken } from "next-auth/jwt";
+
+const secret = process.env.NEXTAUTH_SECRET;
 
 export async function POST(req, { params }) {
   try {
-    const { id } =  await params;
+    const { id } = params;
     console.log("Worker ID:", id);
     await dbConnect();
+
+    // ✅ Get owner from token
+    const token = await getToken({ req, secret });
+    if (!token) {
+      return Response.json({ success: false, message: "Unauthorized" }, { status: 401 });
+    }
+
     const { amount } = await req.json();
 
     if (!amount || amount <= 0) {
@@ -24,11 +34,14 @@ export async function POST(req, { params }) {
 
     await worker.save();
 
-    // ✅ Create transaction log
+    // ✅ Create transaction log with type + ownerId
     await BorrowTransaction.create({
+      ownerId: token.sub,         // owner reference
       workerId: id,
+      type: "repay",              // mark as repayment
       amount: Number(amount),
       note: "Repaid to owner",
+      date: new Date(),
     });
 
     return Response.json({
