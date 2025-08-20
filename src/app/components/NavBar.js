@@ -51,7 +51,7 @@ export default function Navbar() {
     return (
       <header className="flex justify-between items-center px-6 py-4 shadow-md bg-white">
         <div className="text-2xl font-bold text-blue-700">FarmEasy</div>
-        <div className="text-gray-500">Loading...</div>
+        <div className="text-black">Loading...</div>
       </header>
     );
   }

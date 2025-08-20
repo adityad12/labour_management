@@ -14,6 +14,7 @@ export default function Dashboard() {
   const [markedCount, setMarkedCount] = useState(0);
   const [totalDue, setTotalDue] = useState(0);
   const [totalBorrowed, setTotalBorrowed] = useState(0);
+  const [presentWorkers, setPresentWorkers] = useState([]); // ✅ new state
 
   const [recentActivities, setRecentActivities] = useState([]);
   const [activitiesLoading, setActivitiesLoading] = useState(true);
@@ -57,16 +58,20 @@ export default function Dashboard() {
           setWorkers(data.workers);
           setWorkersCount(data.workers.length);
 
-          // Calculate today's attendance
-          const today = new Date().toISOString().split("T")[0]; // "YYYY-MM-DD"
-          const attendedCount = data.workers.filter((worker) =>
+          // Today's date
+          const today = new Date().toISOString().split("T")[0];
+
+          // Workers present/half today
+          const todayPresentWorkers = data.workers.filter((worker) =>
             worker.attendance.some(
               (a) =>
                 a.date.startsWith(today) &&
                 (a.status === "present" || a.status === "half")
             )
-          ).length;
-          setMarkedCount(attendedCount);
+          );
+
+          setMarkedCount(todayPresentWorkers.length);
+          setPresentWorkers(todayPresentWorkers); // ✅ save them
 
           // Calculate total borrowed money
           const borrowedTotal = data.workers.reduce(
@@ -92,7 +97,9 @@ export default function Dashboard() {
       setActivitiesLoading(true);
       setActivitiesError("");
       try {
-        const res = await fetch("/api/recent-activities?limit=5", { credentials: "include" });
+        const res = await fetch("/api/recent-activities?limit=5", {
+          credentials: "include",
+        });
         if (!res.ok) throw new Error("Failed to fetch activities");
         const data = await res.json();
 
@@ -117,8 +124,10 @@ export default function Dashboard() {
   const handleBorrow = () => router.push("/borrow");
   const handlePayment = () => router.push("/payouts");
 
-  if (status === "loading" || loading) return <p className="text-center mt-10">Loading...</p>;
-  if (error) return <p className="text-center mt-10 text-red-600">Error: {error}</p>;
+  if (status === "loading" || loading)
+    return <p className="text-center text-black mt-10">Loading...</p>;
+  if (error)
+    return <p className="text-center mt-10 text-red-600">Error: {error}</p>;
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -132,15 +141,23 @@ export default function Dashboard() {
             </div>
           ) : (
             <>
-              <h1 className="text-2xl font-bold mb-4 text-black">Workers List :</h1>
+              <h1 className="text-2xl font-bold mb-4 text-black">
+                Workers List :
+              </h1>
               <ul className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                {workers.map(worker => (
+                {workers.map((worker) => (
                   <li
                     key={worker._id}
                     className="bg-white p-4 border border-black rounded shadow flex flex-col justify-center items-center h-28 text-black"
                   >
-                    <p className="font-semibold">{worker.firstName} {worker.lastName}</p>
-                    <p>{worker.wageType === "daily" ? `₹${worker.wageAmount}/day` : `₹${worker.wageAmount}/month`}</p>
+                    <p className="font-semibold">
+                      {worker.firstName} {worker.lastName}
+                    </p>
+                    <p>
+                      {worker.wageType === "daily"
+                        ? `₹${worker.wageAmount}/day`
+                        : `₹${worker.wageAmount}/month`}
+                    </p>
                   </li>
                 ))}
               </ul>
@@ -153,7 +170,11 @@ export default function Dashboard() {
           <StatCard
             title="Today's Attendance"
             value={`${markedCount} / ${workersCount}`}
-            color={markedCount === workersCount ? "bg-green-100 text-green-800" : "bg-yellow-100 text-yellow-800"}
+            color={
+              markedCount === workersCount
+                ? "bg-green-100 text-green-800"
+                : "bg-yellow-100 text-yellow-800"
+            }
           />
           <StatCard
             title="Pending Payouts"
@@ -167,6 +188,37 @@ export default function Dashboard() {
           />
         </div>
 
+        {/* ✅ Present Workers Section */}
+<div className="mb-8">
+  <h2 className="text-lg font-semibold text-black mb-4">
+    Present / Half-day Workers Today
+  </h2>
+  {presentWorkers.length === 0 ? (
+    <p className="text-gray-500">No workers marked present today.</p>
+  ) : (
+    <ul className="bg-white border border-black rounded shadow divide-y text-black">
+      {presentWorkers.map((w) => {
+        const todayStatus = w.attendance.find((a) =>
+          a.date.startsWith(new Date().toISOString().split("T")[0])
+        )?.status;
+
+        const capitalizedStatus =
+          todayStatus?.charAt(0).toUpperCase() + todayStatus?.slice(1);
+
+        return (
+          <li key={w._id} className="p-3">
+            {w.firstName} {w.lastName}{" "}
+            <span className="text-sm text-gray-500">
+              ({capitalizedStatus})
+            </span>
+          </li>
+        );
+      })}
+    </ul>
+  )}
+</div>
+
+
         {/* Quick Actions */}
         <h2 className="text-lg font-semibold text-black mb-4">Quick Actions</h2>
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-8">
@@ -177,7 +229,9 @@ export default function Dashboard() {
         </div>
 
         {/* Recent Activity */}
-        <h2 className="text-lg font-semibold text-black mb-4">Recent Activity</h2>
+        <h2 className="text-lg font-semibold text-black mb-4">
+          Recent Activity
+        </h2>
         {activitiesLoading ? (
           <p className="text-center text-black">Loading activities...</p>
         ) : activitiesError ? (
@@ -192,20 +246,34 @@ export default function Dashboard() {
 
                 if (a.type === "salary") {
                   if (a.transactionType === "debit") {
-                    text = `Paid ₹${a.amount.toLocaleString("en-IN")} to ${a.worker?.firstName || "Worker"}`;
+                    text = `Paid ₹${a.amount.toLocaleString(
+                      "en-IN"
+                    )} to ${a.worker?.firstName || "Worker"}`;
                   } else {
-                    text = `${a.worker?.firstName || "Worker"} earned ₹${a.amount.toLocaleString("en-IN")} (${a.note || "Salary"}) (Pending Payout)`;
+                    text = `${
+                      a.worker?.firstName || "Worker"
+                    } earned ₹${a.amount.toLocaleString("en-IN")} (${
+                      a.note || "Salary"
+                    }) (Pending Payout)`;
                   }
                 } else if (a.type === "borrow") {
                   if (a.transactionType === "repay") {
-                    text = `${a.worker?.firstName || "Worker"} ${a.worker?.lastName || ""} repaid ₹${a.amount.toLocaleString("en-IN")}`;
+                    text = `${a.worker?.firstName || "Worker"} ${
+                      a.worker?.lastName || ""
+                    } repaid ₹${a.amount.toLocaleString("en-IN")}`;
                   } else {
-                    text = `${a.worker?.firstName || "Worker"} ${a.worker?.lastName || ""} borrowed ₹${a.amount.toLocaleString("en-IN")}`;
+                    text = `${a.worker?.firstName || "Worker"} ${
+                      a.worker?.lastName || ""
+                    } borrowed ₹${a.amount.toLocaleString("en-IN")}`;
                     if (a.note?.startsWith("Initial")) {
                       text += " (Initial)";
                     }
                   }
-                } else if (["worker_archived","worker_deleted","worker_added"].includes(a.type)) {
+                } else if (
+                  ["worker_archived", "worker_deleted", "worker_added"].includes(
+                    a.type
+                  )
+                ) {
                   text = `${a.note}`;
                 }
 
