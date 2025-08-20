@@ -122,7 +122,7 @@ export default function AttendancePage() {
     }
   };
 
-  if (loading) return <p className="text-center mt-10">Loading workers...</p>;
+  if (loading) return <p className="text-center text-black mt-10">Loading workers...</p>;
   if (!workers || workers.length === 0)
     return <p className="text-center mt-10 text-black">No workers found.</p>;
 

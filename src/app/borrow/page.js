@@ -14,12 +14,21 @@ export default function BorrowRepayForm() {
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState("");
   const [currentBorrowed, setCurrentBorrowed] = useState(null);
+
   const router = useRouter();
   const { data: session, status } = useSession();
 
   // GLOBAL recent activities
   const [transactions, setTransactions] = useState([]);
   const [limit, setLimit] = useState(5); // 5,10,20,50 or "all"
+
+  // Loading and error states
+  const [loadingWorkers, setLoadingWorkers] = useState(true);
+  const [workersError, setWorkersError] = useState("");
+  const [loadingBorrowed, setLoadingBorrowed] = useState(false);
+  const [borrowedError, setBorrowedError] = useState("");
+  const [loadingTransactions, setLoadingTransactions] = useState(true);
+  const [transactionsError, setTransactionsError] = useState("");
 
   useEffect(() => {
     if (status === "unauthenticated") router.push("/owner/login");
@@ -28,12 +37,17 @@ export default function BorrowRepayForm() {
   // Fetch workers
   useEffect(() => {
     (async () => {
+      setLoadingWorkers(true);
+      setWorkersError("");
       try {
         const res = await fetch("/api/workers");
         const data = await res.json();
         if (data.success) setWorkers(data.workers);
+        else setWorkersError("Failed to load workers");
       } catch (e) {
-        console.error("Error fetching workers:", e);
+        setWorkersError(e.message || "Error fetching workers");
+      } finally {
+        setLoadingWorkers(false);
       }
     })();
   }, []);
@@ -45,26 +59,37 @@ export default function BorrowRepayForm() {
         setCurrentBorrowed(null);
         return;
       }
+      setLoadingBorrowed(true);
+      setBorrowedError("");
       try {
         const res = await fetch(`/api/workers/${selectedWorker}/borrowed`);
         const data = await res.json();
-        setCurrentBorrowed(data.success ? data.borrowedAmount : null);
+        if (data.success) setCurrentBorrowed(data.borrowedAmount);
+        else setBorrowedError("Failed to fetch borrowed amount");
       } catch (e) {
-        console.error("Error fetching borrowed amount:", e);
+        setBorrowedError(e.message || "Error fetching borrowed amount");
         setCurrentBorrowed(null);
+      } finally {
+        setLoadingBorrowed(false);
       }
     })();
   }, [selectedWorker]);
 
   // Fetch GLOBAL recent borrow/repay transactions
   const fetchGlobalTransactions = async (lmt = limit) => {
+    setLoadingTransactions(true);
+    setTransactionsError("");
     try {
       const fetchLimit = lmt === "all" ? "" : lmt;
       const res = await fetch(`/api/borrow/transactions?limit=${fetchLimit}`);
       const data = await res.json();
-      setTransactions(data.success ? data.transactions : []);
+      if (data.success) setTransactions(data.transactions);
+      else setTransactionsError("Failed to load transactions");
     } catch (e) {
-      console.error("Error fetching transactions:", e);
+      setTransactionsError(e.message || "Error fetching transactions");
+      setTransactions([]);
+    } finally {
+      setLoadingTransactions(false);
     }
   };
 
@@ -108,8 +133,7 @@ export default function BorrowRepayForm() {
         setAmount("");
         setReason(""); // Reset reason after borrow
         setCurrentBorrowed(data.updatedBorrowedAmount ?? null);
-        // refresh GLOBAL feed after a new transaction
-        fetchGlobalTransactions();
+        fetchGlobalTransactions(); // refresh activity feed
       } else {
         setMessage(data.message || "Something went wrong");
       }
@@ -156,27 +180,41 @@ export default function BorrowRepayForm() {
               <ArrowLeftIcon className="w-6 h-6 text-gray-600" />
             )}
 
-            <select
-              className="w-1/2 border text-black rounded-lg px-3 py-2"
-              value={selectedWorker}
-              onChange={(e) => setSelectedWorker(e.target.value)}
-            >
-              <option value="">Select Worker</option>
-              {workers.map((w) => (
-                <option key={w._id} value={w._id}>
-                  {w.firstName} {w.lastName}
-                </option>
-              ))}
-            </select>
+            {loadingWorkers ? (
+              <div className="w-1/2 text-center text-black">Loading workers...</div>
+            ) : workersError ? (
+              <div className="w-1/2 text-center text-red-600">{workersError}</div>
+            ) : (
+              <select
+                className="w-1/2 border text-black rounded-lg px-3 py-2"
+                value={selectedWorker}
+                onChange={(e) => setSelectedWorker(e.target.value)}
+              >
+                <option value="">Select Worker</option>
+                {workers.map((w) => (
+                  <option key={w._id} value={w._id}>
+                    {w.firstName} {w.lastName}
+                  </option>
+                ))}
+              </select>
+            )}
           </div>
 
-          {selectedWorker && currentBorrowed !== null && (
-            <p className="text-sm text-gray-700 text-center">
-              Current Borrowed Amount:{" "}
-              <span className="font-semibold">
-                ₹{currentBorrowed.toLocaleString("en-IN")}
-              </span>
-            </p>
+          {selectedWorker && (
+            <>
+              {loadingBorrowed ? (
+                <p className="text-sm text-gray-700 text-center">Checking borrowed amount...</p>
+              ) : borrowedError ? (
+                <p className="text-sm text-red-600 text-center">{borrowedError}</p>
+              ) : currentBorrowed !== null ? (
+                <p className="text-sm text-gray-700 text-center">
+                  Current Borrowed Amount:{" "}
+                  <span className="font-semibold">
+                    ₹{currentBorrowed.toLocaleString("en-IN")}
+                  </span>
+                </p>
+              ) : null}
+            </>
           )}
 
           {/* Amount Input */}
@@ -209,9 +247,7 @@ export default function BorrowRepayForm() {
           </button>
         </form>
 
-        {message && (
-          <p className="mt-4 text-center text-sm text-gray-700">{message}</p>
-        )}
+        {message && <p className="mt-4 text-center text-sm text-gray-700">{message}</p>}
       </div>
 
       {/* GLOBAL Recent Activity */}
@@ -233,8 +269,12 @@ export default function BorrowRepayForm() {
           </select>
         </div>
 
-        {transactions.length === 0 ? (
-          <p className="text-sm text-gray-600">No activities yet</p>
+        {loadingTransactions ? (
+          <p className="text-sm text-black text-center">Loading transactions...</p>
+        ) : transactionsError ? (
+          <p className="text-sm text-red-600 text-center">{transactionsError}</p>
+        ) : transactions.length === 0 ? (
+          <p className="text-sm text-gray-600 text-center">No activities yet</p>
         ) : (
           <ul className="divide-y border rounded-lg">
             {transactions.map((t) => {
@@ -254,7 +294,7 @@ export default function BorrowRepayForm() {
                   <div className="text-sm text-black">
                     {isBorrow ? (
                       <span>
-                        {name} borrowed{" "} 
+                        {name} borrowed{" "}
                         <span className="font-semibold">
                           ₹{t.amount.toLocaleString("en-IN")}
                         </span>
@@ -267,7 +307,7 @@ export default function BorrowRepayForm() {
                           ₹{t.amount.toLocaleString("en-IN")}
                         </span>
                       </span>
-                    )}  
+                    )}
                   </div>
                   <div className="text-xs text-gray-500">{when}</div>
                 </li>

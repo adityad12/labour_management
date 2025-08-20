@@ -1,5 +1,5 @@
 "use client";
-import { use, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { useSession } from "next-auth/react";
 import { useRouter } from "next/navigation";
 
@@ -10,100 +10,164 @@ export default function SalaryPage() {
   const [message, setMessage] = useState("");
   const [duePayment, setDuePayment] = useState(null);
   const [activities, setActivities] = useState([]);
-  const [limit, setLimit] = useState(5); // can be number or "all"
+  const [limit, setLimit] = useState(5);
   const [refresh, setRefresh] = useState(false);
+
+  const [loadingWorkers, setLoadingWorkers] = useState(true);
+  const [workersError, setWorkersError] = useState("");
+
+  const [loadingDue, setLoadingDue] = useState(false);
+  const [dueError, setDueError] = useState("");
+
+  const [loadingActivities, setLoadingActivities] = useState(true);
+  const [activitiesError, setActivitiesError] = useState("");
+
+  // ⚠️ Warning modal state
+  const [showWarning, setShowWarning] = useState(false);
+  const [pendingPaymentAmount, setPendingPaymentAmount] = useState(0);
 
   const router = useRouter();
   const { data: session, status } = useSession(); 
 
-    useEffect(() => {
+  useEffect(() => {
     if (status === "unauthenticated") router.push("/owner/login");
   }, [status, router]);
 
   // Fetch workers
   useEffect(() => {
+    setLoadingWorkers(true);
+    setWorkersError("");
     fetch("/api/workers", { credentials: "include" })
       .then((res) => res.json())
       .then((data) => {
         if (data.success) setWorkers(data.workers);
-      });
+        else setWorkersError("Failed to load workers");
+      })
+      .catch((err) => setWorkersError(err.message || "Something went wrong"))
+      .finally(() => setLoadingWorkers(false));
   }, []);
 
-  // Fetch due salary when worker changes
+  // Fetch due salary
   useEffect(() => {
     if (!selectedWorker) {
       setDuePayment(null);
       return;
     }
+    setLoadingDue(true);
+    setDueError("");
     fetch(`/api/salary/due/${selectedWorker}`, { credentials: "include" })
       .then((res) => res.json())
       .then((data) => {
         if (data.success) setDuePayment(data.dueAmount);
-      });
+        else setDueError("Failed to load due payment");
+      })
+      .catch((err) => setDueError(err.message || "Something went wrong"))
+      .finally(() => setLoadingDue(false));
   }, [selectedWorker]);
 
   // Fetch recent activities
   useEffect(() => {
-    const fetchLimit = limit === "all" ? "" : limit; // send empty to fetch all
+    setLoadingActivities(true);
+    setActivitiesError("");
+    const fetchLimit = limit === "all" ? "" : limit;
     fetch(`/api/salary/recent?limit=${fetchLimit}`, { credentials: "include" })
       .then((res) => res.json())
       .then((data) => {
         if (data.success) setActivities(data.recent);
-      });
+        else setActivitiesError("Failed to load recent activities");
+      })
+      .catch((err) => setActivitiesError(err.message || "Something went wrong"))
+      .finally(() => setLoadingActivities(false));
   }, [limit, refresh]);
 
-  // Handle salary payment
+  // ⚡ Handle salary payment
   async function handlePay(e) {
     e.preventDefault();
     setMessage("");
 
-    const res = await fetch("/api/salary/pay", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      credentials: "include",
-      body: JSON.stringify({
-        workerId: selectedWorker,
-        amount: Number(amount),
-      }),
-    });
+    if (!selectedWorker || !amount) return;
 
-    const data = await res.json();
-    if (data.success) {
-      setMessage(`✅ Paid ₹${amount} successfully`);
-      setAmount("");
-      setSelectedWorker("");
-      setDuePayment(null);
-      setRefresh((prev) => !prev); // refresh activity list
-    } else {
-      setMessage(`❌ ${data.error}`);
+    const paymentAmount = Number(amount);
+    const worker = workers.find((w) => w._id === selectedWorker);
+    if (!worker) return;
+
+    // ⚠️ Edge case: remaining due < daily wage
+    const remainingDue = (duePayment || 0) - paymentAmount;
+    if (remainingDue > 0 && remainingDue < worker.wageAmount) {
+      setPendingPaymentAmount(paymentAmount);
+      setShowWarning(true);
+      return;
+    }
+
+    await proceedPayment(paymentAmount);
+  }
+
+  // ⚡ Payment function
+  async function proceedPayment(paymentAmount) {
+    setMessage("");
+    try {
+      const res = await fetch("/api/salary/pay", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({
+          workerId: selectedWorker,
+          amount: paymentAmount,
+          lockAttendance: true // 🔹 Lock attendance for that worker/day
+        }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        setMessage(`✅ Paid ₹${paymentAmount} successfully`);
+        setAmount("");
+        setSelectedWorker("");
+        setDuePayment(null);
+        setRefresh((prev) => !prev);
+      } else {
+        setMessage(`❌ ${data.error}`);
+      }
+    } catch (err) {
+      setMessage(`❌ ${err.message || "Server error"}`);
+    } finally {
+      setShowWarning(false);
     }
   }
 
   return (
     <div className="max-w-2xl mx-auto p-6">
       {/* Pay Salary */}
-      <div className="p-6 bg-white shadow rounded-lg">
+      <div className="p-6 bg-white shadow rounded-lg mb-8">
         <h1 className="text-xl font-bold mb-4 text-black">Pay Salary</h1>
         <form onSubmit={handlePay} className="space-y-4">
-          <select
-            value={selectedWorker}
-            onChange={(e) => setSelectedWorker(e.target.value)}
-            className="w-full border border-gray-400 p-2 rounded text-black"
-            required
-          >
-            <option value="">Select Worker</option>
-            {workers.map((w) => (
-              <option key={w._id} value={w._id}>
-                {w.firstName} {w.lastName}
-              </option>
-            ))}
-          </select>
+          {loadingWorkers ? (
+            <p className="text-black">Loading workers...</p>
+          ) : workersError ? (
+            <p className="text-red-600">{workersError}</p>
+          ) : (
+            <select
+              value={selectedWorker}
+              onChange={(e) => setSelectedWorker(e.target.value)}
+              className="w-full border border-gray-400 p-2 rounded text-black"
+              required
+            >
+              <option value="">Select Worker</option>
+              {workers.map((w) => (
+                <option key={w._id} value={w._id}>
+                  {w.firstName} {w.lastName}
+                </option>
+              ))}
+            </select>
+          )}
 
-          {duePayment !== null && (
+          {loadingDue ? (
+            <p className="text-black">Checking due payment...</p>
+          ) : dueError ? (
+            <p className="text-red-600">{dueError}</p>
+          ) : duePayment !== null ? (
             <div className="w-full p-2 border border-gray-300 rounded bg-gray-100 text-black">
               <span className="font-semibold">Due Payment: </span>₹{duePayment}
             </div>
-          )}
+          ) : null}
 
           <input
             type="number"
@@ -128,7 +192,7 @@ export default function SalaryPage() {
       </div>
 
       {/* Recent Activity */}
-      <div className="mt-8 p-6 bg-white shadow rounded-lg">
+      <div className="p-6 bg-white shadow rounded-lg">
         <div className="flex items-center justify-between mb-4">
           <h2 className="text-lg font-semibold text-black">Recent Salary Transactions</h2>
           <select
@@ -146,31 +210,65 @@ export default function SalaryPage() {
           </select>
         </div>
 
-        <ul className="bg-white text-black border border-black shadow rounded-lg divide-y">
-          {activities.map((a) => (
-            <li key={a._id} className="p-4">
-              <p>
-                {a.note && a.note.startsWith("Attendance marked")
-                  ? (() => {
-                      const statusText = a.note.split(": ")[1];
-                      const displayStatus =
-                        statusText.toLowerCase() === "half" ? "Half Day" : statusText;
-                      return `${a.workerId.firstName} ${a.workerId.lastName} earned ₹${a.amount} (Attendance marked: ${displayStatus}) (Pending Payout)`;
-                    })()
-                  : a.type === "debit"
-                  ? `Paid ₹${a.amount} to ${a.workerId.firstName} ${a.workerId.lastName}`
-                  : `${a.workerId.firstName} ${a.workerId.lastName} earned ₹${a.amount} (${a.note})`}
-              </p>
-              <div className="text-sm text-gray-500">
-                {new Date(a.date).toLocaleString("en-IN", {
-                  dateStyle: "medium",
-                  timeStyle: "short",
-                })}
-              </div>
-            </li>
-          ))}
-        </ul>
+        {loadingActivities ? (
+          <p className="text-center text-black">Loading activities...</p>
+        ) : activitiesError ? (
+          <p className="text-center text-red-600">{activitiesError}</p>
+        ) : activities.length === 0 ? (
+          <p className="text-center text-gray-500">No recent activity</p>
+        ) : (
+          <ul className="bg-white text-black border border-black shadow rounded-lg divide-y">
+            {activities.map((a) => (
+              <li key={a._id} className="p-4">
+                <p>
+                  {a.note && a.note.startsWith("Attendance marked")
+                    ? (() => {
+                        const statusText = a.note.split(": ")[1];
+                        const displayStatus =
+                          statusText.toLowerCase() === "half" ? "Half Day" : statusText;
+                        return `${a.workerId.firstName} ${a.workerId.lastName} earned ₹${a.amount} (Attendance marked: ${displayStatus}) (Pending Payout)`;
+                      })()
+                    : a.type === "debit"
+                    ? `Paid ₹${a.amount} to ${a.workerId.firstName} ${a.workerId.lastName}`
+                    : `${a.workerId.firstName} ${a.workerId.lastName} earned ₹${a.amount} (${a.note})`}
+                </p>
+                <div className="text-sm text-gray-500">
+                  {new Date(a.date).toLocaleString("en-IN", {
+                    dateStyle: "medium",
+                    timeStyle: "short",
+                  })}
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
+
+      {/* ⚠️ Warning Modal */}
+      {showWarning && (
+  <div className="fixed inset-0 flex items-center justify-center z-50">
+    <div className="bg-white p-6 rounded-lg shadow-xl max-w-sm text-center">
+      <p className="mb-4 text-black">
+        Worker’s remaining due will be less than a daily wage. Proceed and lock attendance for this day?
+      </p>
+      <div className="flex justify-around">
+        <button
+          className="bg-green-600 text-white px-4 py-2 rounded"
+          onClick={() => proceedPayment(pendingPaymentAmount)}
+        >
+          Yes
+        </button>
+        <button
+          className="bg-red-600 text-white px-4 py-2 rounded"
+          onClick={() => setShowWarning(false)}
+        >
+          No
+        </button>
+      </div>
+    </div>
+  </div>
+)}
+
     </div>
   );
 }

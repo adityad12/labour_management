@@ -14,14 +14,17 @@ export default function Dashboard() {
   const [markedCount, setMarkedCount] = useState(0);
   const [totalDue, setTotalDue] = useState(0);
   const [totalBorrowed, setTotalBorrowed] = useState(0);
+
   const [recentActivities, setRecentActivities] = useState([]);
+  const [activitiesLoading, setActivitiesLoading] = useState(true);
+  const [activitiesError, setActivitiesError] = useState("");
 
   const router = useRouter();
   const { data: session, status } = useSession();
 
   // Redirect if not logged in
   useEffect(() => {
-    if (status === "unauthenticated") router.push("/");
+    if (status === "unauthenticated") router.push("/owner/login");
   }, [status, router]);
 
   // Fetch total due salary
@@ -84,26 +87,30 @@ export default function Dashboard() {
   }, [status]);
 
   // Fetch recent activity (salary + borrow)
-useEffect(() => {
-  async function fetchRecentActivities() {
-    try {
-      const res = await fetch("/api/recent-activities?limit=5", { credentials: "include" });
-      const data = await res.json();
+  useEffect(() => {
+    async function fetchRecentActivities() {
+      setActivitiesLoading(true);
+      setActivitiesError("");
+      try {
+        const res = await fetch("/api/recent-activities?limit=5", { credentials: "include" });
+        if (!res.ok) throw new Error("Failed to fetch activities");
+        const data = await res.json();
 
-      // ✅ API returns array directly, so just set it
-      if (Array.isArray(data)) {
-        setRecentActivities(data);
-      } else {
-        console.error("Unexpected response:", data);
+        if (Array.isArray(data)) {
+          setRecentActivities(data);
+        } else {
+          throw new Error("Unexpected response format");
+        }
+      } catch (err) {
+        console.error(err);
+        setActivitiesError(err.message || "Failed to load activities");
+      } finally {
+        setActivitiesLoading(false);
       }
-    } catch (err) {
-      console.error(err);
     }
-  }
 
-  fetchRecentActivities();
-}, []);
-
+    fetchRecentActivities();
+  }, []);
 
   const handleAddWorker = () => router.push("/workers/add");
   const handleMarkAttendance = () => router.push("/attendance");
@@ -171,51 +178,52 @@ useEffect(() => {
 
         {/* Recent Activity */}
         <h2 className="text-lg font-semibold text-black mb-4">Recent Activity</h2>
-<ul className="bg-white text-black border border-black shadow rounded-lg divide-y">
-  {recentActivities.length === 0 ? (
-    <li className="p-4 text-gray-500">No recent activity</li>
-  ) : (
-    recentActivities.map((a) => {
-      let text = "";
+        {activitiesLoading ? (
+          <p className="text-center text-black">Loading activities...</p>
+        ) : activitiesError ? (
+          <p className="text-center text-red-600">{activitiesError}</p>
+        ) : (
+          <ul className="bg-white text-black border border-black shadow rounded-lg divide-y">
+            {recentActivities.length === 0 ? (
+              <li className="p-4 text-gray-500">No recent activity</li>
+            ) : (
+              recentActivities.map((a) => {
+                let text = "";
 
-      if (a.type === "salary") {
-        if (a.transactionType === "debit") {
-          text = `Paid ₹${a.amount.toLocaleString("en-IN")} to ${a.worker?.firstName || "Worker"}`;
-        } else {
-          text = `${a.worker?.firstName || "Worker"} earned ₹${a.amount.toLocaleString("en-IN")} (${a.note || "Salary"}) (Pending Payout)`;
-        }
-      } else if (a.type === "borrow") {
-        if (a.transactionType === "repay") {
-          text = `${a.worker?.firstName || "Worker"} ${a.worker?.lastName || ""} repaid ₹${a.amount.toLocaleString("en-IN")}`;
-        } else {
-          text = `${a.worker?.firstName || "Worker"} ${a.worker?.lastName || ""} borrowed ₹${a.amount.toLocaleString("en-IN")}`;
-          if (a.note?.startsWith("Initial")) {
-            text += " (Initial)";
-          }
-        }
-      } else if (a.type === "worker_archived") {
-        text = `${a.note}`;
-      } else if (a.type === "worker_deleted") {
-        text = `${a.note}`;
-      }else if (a.type === "worker_added") {
-        text = `${a.note}`;
-      }
+                if (a.type === "salary") {
+                  if (a.transactionType === "debit") {
+                    text = `Paid ₹${a.amount.toLocaleString("en-IN")} to ${a.worker?.firstName || "Worker"}`;
+                  } else {
+                    text = `${a.worker?.firstName || "Worker"} earned ₹${a.amount.toLocaleString("en-IN")} (${a.note || "Salary"}) (Pending Payout)`;
+                  }
+                } else if (a.type === "borrow") {
+                  if (a.transactionType === "repay") {
+                    text = `${a.worker?.firstName || "Worker"} ${a.worker?.lastName || ""} repaid ₹${a.amount.toLocaleString("en-IN")}`;
+                  } else {
+                    text = `${a.worker?.firstName || "Worker"} ${a.worker?.lastName || ""} borrowed ₹${a.amount.toLocaleString("en-IN")}`;
+                    if (a.note?.startsWith("Initial")) {
+                      text += " (Initial)";
+                    }
+                  }
+                } else if (["worker_archived","worker_deleted","worker_added"].includes(a.type)) {
+                  text = `${a.note}`;
+                }
 
-      return (
-        <li key={a._id} className="p-4">
-          <div className="text-black">{text}</div>
-          <div className="text-xs text-gray-500">
-            {new Date(a.date).toLocaleString("en-IN", {
-              dateStyle: "medium",
-              timeStyle: "short",
-            })}
-          </div>
-        </li>
-      );
-    })
-  )}
-</ul>
-
+                return (
+                  <li key={a._id} className="p-4">
+                    <div className="text-black">{text}</div>
+                    <div className="text-xs text-gray-500">
+                      {new Date(a.date).toLocaleString("en-IN", {
+                        dateStyle: "medium",
+                        timeStyle: "short",
+                      })}
+                    </div>
+                  </li>
+                );
+              })
+            )}
+          </ul>
+        )}
       </main>
     </div>
   );

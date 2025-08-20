@@ -70,7 +70,7 @@ export default function WorkerPage() {
     fetchWorkerAndTransactions();
   }, [status, id]);
 
-  if (loading) return <p>Loading worker...</p>;
+  if (loading) return <p className="text-black">Loading worker...</p>;
   if (error) return <p className="text-red-600">{error}</p>;
   if (!worker) return <p>No worker found.</p>;
 

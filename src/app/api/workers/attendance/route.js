@@ -11,7 +11,6 @@ export async function GET(req) {
   try {
     await dbConnect();
 
-    // Get logged-in user token
     const token = await getToken({
       req,
       secret,
@@ -19,18 +18,24 @@ export async function GET(req) {
     });
 
     if (!token?.sub) {
-      return NextResponse.json({ success: false, error: "Unauthorized" }, { status: 401 });
+      return NextResponse.json(
+        { success: false, error: "Unauthorized" },
+        { status: 401 }
+      );
     }
 
-    // Fetch all workers for this owner
-    const workers = await Worker.find({ OwnerId: token.sub }).sort({ createdAt: -1 }).lean();
+    // Get owner’s workers
+    const workers = await Worker.find({ OwnerId: token.sub })
+      .sort({ createdAt: -1 })
+      .lean();
 
-    // Fetch all attendance records for today
+    // Today’s range
     const todayStart = new Date();
     todayStart.setHours(0, 0, 0, 0);
     const todayEnd = new Date();
     todayEnd.setHours(23, 59, 59, 999);
 
+    // Attendance records for today
     const attendanceRecords = await Attendance.find({
       date: { $gte: todayStart, $lte: todayEnd },
     }).lean();
@@ -51,13 +56,17 @@ export async function GET(req) {
           wageType: worker.wageType,
           wageAmount: worker.wageAmount,
           attendanceStatus: attendance.status,
+          locked: attendance.locked || false, // 👈 add locked info
         };
       })
-      .filter(Boolean); // remove nulls
+      .filter(Boolean);
 
     return NextResponse.json({ success: true, workers: workersWithAttendance });
   } catch (err) {
     console.error(err);
-    return NextResponse.json({ success: false, error: "Server error: " + err.message }, { status: 500 });
+    return NextResponse.json(
+      { success: false, error: "Server error: " + err.message },
+      { status: 500 }
+    );
   }
 }

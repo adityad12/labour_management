@@ -3,39 +3,53 @@ import { getToken } from "next-auth/jwt";
 import dbConnect from "@/lib/dbConnect";
 import Worker from "@/models/worker";
 import SalaryTransaction from "@/models/salaryTransaction";
+import Attendance from "@/models/attendance";
 
 const secret = process.env.NEXTAUTH_SECRET;
 
 export async function POST(req) {
   try {
     await dbConnect();
-    const token = await getToken({ req, secret, secureCookie: process.env.NODE_ENV === "production" });
+    const token = await getToken({
+      req,
+      secret,
+      secureCookie: process.env.NODE_ENV === "production",
+    });
 
     if (!token?.sub) {
-      return NextResponse.json({ success: false, error: "Unauthorized" }, { status: 401 });
+      return NextResponse.json(
+        { success: false, error: "Unauthorized" },
+        { status: 401 }
+      );
     }
 
-    const { workerId, amount } = await req.json();
+    const { workerId, amount, forceProceed } = await req.json();
 
     if (!workerId || !amount || amount <= 0) {
-      return NextResponse.json({ success: false, error: "Invalid input" }, { status: 400 });
+      return NextResponse.json(
+        { success: false, error: "Invalid input" },
+        { status: 400 }
+      );
     }
 
     // Validate worker
     const worker = await Worker.findOne({ _id: workerId, OwnerId: token.sub });
     if (!worker) {
-      return NextResponse.json({ success: false, error: "Worker not found" }, { status: 404 });
+      return NextResponse.json(
+        { success: false, error: "Worker not found" },
+        { status: 404 }
+      );
     }
 
     // Get worker balance
     const credits = await SalaryTransaction.aggregate([
       { $match: { workerId: worker._id, type: "credit" } },
-      { $group: { _id: null, total: { $sum: "$amount" } } }
+      { $group: { _id: null, total: { $sum: "$amount" } } },
     ]);
 
     const debits = await SalaryTransaction.aggregate([
       { $match: { workerId: worker._id, type: "debit" } },
-      { $group: { _id: null, total: { $sum: "$amount" } } }
+      { $group: { _id: null, total: { $sum: "$amount" } } },
     ]);
 
     const totalCredits = credits[0]?.total || 0;
@@ -43,7 +57,23 @@ export async function POST(req) {
     const balance = totalCredits - totalDebits;
 
     if (amount > balance) {
-      return NextResponse.json({ success: false, error: "Payment exceeds balance" }, { status: 400 });
+      return NextResponse.json(
+        { success: false, error: "Payment exceeds balance" },
+        { status: 400 }
+      );
+    }
+
+    // Edge case check: if (balance - amount < worker.dailyWage)
+    if (balance - amount < worker.dailyWage && !forceProceed) {
+      return NextResponse.json(
+        {
+          success: false,
+          warning: true,
+          message:
+            "Payment will reduce balance below daily wage. Do you want to proceed?",
+        },
+        { status: 409 } // 409 Conflict -> need confirmation
+      );
     }
 
     // Create debit transaction
@@ -53,12 +83,27 @@ export async function POST(req) {
       amount,
       type: "debit",
       date: new Date(),
-      note: "Salary paid"
+      note: "Salary paid",
     });
+
+    // Lock attendance for today (only for this worker)
+    await Attendance.updateOne(
+      {
+        workerId: worker._id,
+        date: { 
+          $gte: new Date(new Date().setHours(0, 0, 0, 0)), 
+          $lte: new Date(new Date().setHours(23, 59, 59, 999)) 
+        },
+      },
+      { $set: { locked: true } }
+    );
 
     return NextResponse.json({ success: true, transaction });
   } catch (err) {
     console.error("Payment error:", err);
-    return NextResponse.json({ success: false, error: err.message }, { status: 500 });
+    return NextResponse.json(
+      { success: false, error: err.message },
+      { status: 500 }
+    );
   }
 }

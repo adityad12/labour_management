@@ -16,7 +16,10 @@ const attendanceSchema = new mongoose.Schema({
     enum: ["present", "absent", "half"],
     required: true,
   },
-  remarks: String,
+  locked: { // 🔹 new field
+    type: Boolean,
+    default: false,
+  },
   history: [
     {
       changedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User" }, // owner/admin id
