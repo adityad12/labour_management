@@ -1,8 +1,8 @@
 "use client";
 import { useState } from "react";
-import { signIn } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import { toast } from "react-hot-toast";
 
 export default function RegisterPage() {
   const [firstName, setFirstName] = useState('');
@@ -12,6 +12,7 @@ export default function RegisterPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [retypePassword, setRetypePassword] = useState('');
+  const [loading, setLoading] = useState(false);
   const router = useRouter();
 
   const handleSubmit = async (e) => {
@@ -40,6 +41,8 @@ export default function RegisterPage() {
       return;
     }
 
+    setLoading(true);
+
     const res = await fetch("/api/owner/register", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -47,9 +50,13 @@ export default function RegisterPage() {
     });
 
     const data = await res.json();
+    setLoading(false);
 
     if (res.ok) {
-      await signIn("credentials", { email, password, redirect: true, callbackUrl: "/dashboard" });
+      toast.success(
+        "Registration successful! Please check your email for a verification link before logging in. Check Spam!!"
+      );
+      router.push("/owner/login");
     } else {
       if (data.message?.toLowerCase().includes("user already exists")) {
         alert("Email already exists. Please login.");
@@ -68,103 +75,57 @@ export default function RegisterPage() {
       <div className="max-w-md mx-auto mt-20 p-8 border border-gray-300 rounded-lg shadow-md bg-white">
         <h2 className="text-2xl font-semibold mb-6 text-center text-black">Register</h2>
 
-        {/* First Name */}
+        {/* Inputs same as before */}
         <div className="mb-4">
           <label className="block text-sm font-medium text-black mb-1">First Name</label>
-          <input
-            className="w-full border border-gray-300 px-4 py-2 rounded text-black"
-            value={firstName}
-            onChange={(e) => setFirstName(e.target.value)}
-            required
-            autoComplete="on"
-          />
+          <input className="w-full border border-gray-300 px-4 py-2 rounded text-black"
+            value={firstName} onChange={(e) => setFirstName(e.target.value)} required autoComplete="on" />
         </div>
 
-        {/* Last Name */}
         <div className="mb-4">
           <label className="block text-sm font-medium text-black mb-1">Last Name</label>
-          <input
-            className="w-full border border-gray-300 px-4 py-2 rounded text-black"
-            value={lastName}
-            onChange={(e) => setLastName(e.target.value)}
-            autoComplete="on"
-            required
-          />
+          <input className="w-full border border-gray-300 px-4 py-2 rounded text-black"
+            value={lastName} onChange={(e) => setLastName(e.target.value)} required autoComplete="on" />
         </div>
 
-        {/* Organisation */}
         <div className="mb-4">
           <label className="block text-sm font-medium text-black mb-1">Organisation Name</label>
-          <input
-            className="w-full border border-gray-300 px-4 py-2 rounded text-black"
-            value={organisation}
-            onChange={(e) => setOrganisation(e.target.value)}
-            autoComplete="on"
-            required
-          />
+          <input className="w-full border border-gray-300 px-4 py-2 rounded text-black"
+            value={organisation} onChange={(e) => setOrganisation(e.target.value)} required autoComplete="on" />
         </div>
 
-        {/* Phone */}
         <div className="mb-4">
           <label className="block text-sm font-medium text-black mb-1">Phone Number</label>
-          <input
-            className="w-full border border-gray-300 px-4 py-2 rounded text-black"
-            value={phone}
-            onChange={(e) => setPhone(e.target.value)}
-            type="tel"
-            required
-            autoComplete="on"
-          />
+          <input className="w-full border border-gray-300 px-4 py-2 rounded text-black"
+            value={phone} onChange={(e) => setPhone(e.target.value)} type="tel" required autoComplete="on" />
         </div>
 
-        {/* Email */}
         <div className="mb-4">
           <label className="block text-sm font-medium text-black mb-1">Email</label>
-          <input
-            className="w-full border border-gray-300 px-4 py-2 rounded text-black"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            type="email"
-            autoComplete="on"
-            required
-          />
+          <input className="w-full border border-gray-300 px-4 py-2 rounded text-black"
+            value={email} onChange={(e) => setEmail(e.target.value)} type="email" required autoComplete="on" />
         </div>
 
-        {/* Password */}
         <div className="mb-4">
           <label className="block text-sm font-medium text-black mb-1">Password</label>
-          <input
-            className="w-full border border-gray-300 px-4 py-2 rounded text-black"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            type="password"
-            required
-          />
+          <input className="w-full border border-gray-300 px-4 py-2 rounded text-black"
+            value={password} onChange={(e) => setPassword(e.target.value)} type="password" required />
         </div>
 
-        {/* Retype Password */}
         <div className="mb-6">
           <label className="block text-sm font-medium text-black mb-1">Retype Password</label>
-          <input
-            className="w-full border border-gray-300 px-4 py-2 rounded text-black"
-            value={retypePassword}
-            onChange={(e) => setRetypePassword(e.target.value)}
-            type="password"
-            required
-          />
+          <input className="w-full border border-gray-300 px-4 py-2 rounded text-black"
+            value={retypePassword} onChange={(e) => setRetypePassword(e.target.value)} type="password" required />
         </div>
 
-        <button
-          type="submit"
-          className="w-full bg-blue-700 text-white py-2 mt-4 rounded hover:bg-blue-800 transition"
-        >
-          Register
+        <button type="submit" disabled={loading}
+          className="w-full bg-blue-700 text-white py-2 mt-4 rounded hover:bg-blue-800 transition disabled:opacity-50">
+          {loading ? "Registering..." : "Register"}
         </button>
+
         <p className="mt-4 text-sm text-center text-gray-600">
           Existing Account?{" "}
-          <Link href="/owner/login" className="text-blue-600 hover:underline">
-            Login
-          </Link>
+          <Link href="/owner/login" className="text-blue-600 hover:underline">Login</Link>
         </p>
       </div>
     </form>

@@ -1,17 +1,26 @@
-'use client';
+"use client";
 
 import Link from "next/link";
 import { useSession, signOut } from "next-auth/react";
 import { useState, useEffect, useRef } from "react";
 import NavLinks from "@/app/components/NavLinks";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 
 export default function Navbar() {
   const [isOpen, setIsOpen] = useState(false);
   const [dropdownOpen, setDropdownOpen] = useState(false);
+  const [showConfirm, setShowConfirm] = useState(false);
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [showSettings, setShowSettings] = useState(false);
   const { data: session, status } = useSession();
   const pathname = usePathname();
   const dropdownRef = useRef(null);
+  const router = useRouter();
+
+  const handleLogout = async () => {
+    setShowConfirm(false);
+    await signOut({ callbackUrl: "/owner/login" });
+  };
 
   useEffect(() => {
     setIsOpen(false);
@@ -30,14 +39,13 @@ export default function Navbar() {
   }, []);
 
   const handleDeleteAccount = async () => {
-    if (!confirm("Are you sure you want to delete your account? This action is irreversible.")) return;
-    
+
     try {
       const res = await fetch("/api/owner/delete", { method: "DELETE", credentials: "include" });
       const data = await res.json();
       if (data.success) {
         alert("Account deleted successfully");
-        signOut({ callbackUrl: '/' });
+        signOut({ callbackUrl: "/" });
       } else {
         alert(data.error || "Failed to delete account");
       }
@@ -45,6 +53,11 @@ export default function Navbar() {
       console.error(err);
       alert("Server error");
     }
+  };
+
+  const handleChangePassword = async () => {
+    router.push("/owner/change-password");
+    setDropdownOpen(false);
   };
 
   if (status === "loading") {
@@ -60,17 +73,25 @@ export default function Navbar() {
     <>
       {!session ? (
         <header className="flex justify-between items-center px-6 py-4 shadow-md bg-white">
-          <Link href="/dashboard" className="text-2xl font-bold text-blue-700">FarmEasy</Link>
+          <Link href="/dashboard" className="text-2xl font-bold text-blue-700">
+            FarmEasy
+          </Link>
           <div className="space-x-4">
-            <Link href="/owner/login" className="text-blue-700 font-medium">Login</Link>
-            <Link href="/owner/register" className="text-blue-700 font-medium">Register</Link>
+            <Link href="/owner/login" className="text-blue-700 font-medium">
+              Login
+            </Link>
+            <Link href="/owner/register" className="text-blue-700 font-medium">
+              Register
+            </Link>
           </div>
         </header>
       ) : (
         <header className="bg-white shadow-md px-6 py-4">
           <div className="flex justify-between items-center">
             {/* Brand */}
-            <Link href="/dashboard" className="text-2xl font-bold text-blue-700">FarmEasy</Link>
+            <Link href="/dashboard" className="text-2xl font-bold text-blue-700">
+              FarmEasy
+            </Link>
 
             {/* Desktop Menu */}
             <div className="hidden md:flex items-center justify-between w-full ml-6">
@@ -105,19 +126,26 @@ export default function Navbar() {
                         Archive
                       </Link>
                       <button
-                        onClick={handleDeleteAccount}
-                        className="w-full text-left px-4 py-2 text-red-600 hover:bg-gray-100 transition duration-150"
+                        onClick={handleChangePassword}
+                        className="w-full text-left px-4 py-2 text-black hover:bg-gray-100 transition duration-150"
+                      >
+                        Change Password
+                      </button>
+                      <button
+                        onClick={() => setShowDeleteConfirm(true)}
+                        className="w-full text-left px-4 py-2 text-red-600 hover:bg-red-100 transition duration-150"
                       >
                         Delete Account
                       </button>
+
                     </div>
                   )}
                 </div>
 
-                {/* Logout always visible */}
+                {/* Always visible Logout button */}
                 <button
-                  onClick={() => signOut({ callbackUrl: '/' })}
-                  className="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition duration-200"
+                  onClick={() => setShowConfirm(true)}
+                  className="px-3 py-2 bg-red-600 text-white rounded hover:bg-red-700 transition"
                 >
                   Logout
                 </button>
@@ -131,9 +159,9 @@ export default function Navbar() {
             >
               <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 {isOpen ? (
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12"/>
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
                 ) : (
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16"/>
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
                 )}
               </svg>
             </button>
@@ -144,23 +172,98 @@ export default function Navbar() {
             <nav className="md:hidden text-black mt-2 flex flex-col gap-3 bg-gray-100 p-4 rounded-lg">
               <span className="font-medium">{session.user.name || session.user.email}</span>
               <NavLinks />
-              <Link href="/archive" className="text-black hover:text-blue-700">Archive</Link>
+
+              {/* More Settings Dropdown */}
+              <div className="flex flex-col">
+                <button
+                  onClick={() => setShowSettings(!showSettings)}
+                  className="flex justify-between items-center text-black hover:text-blue-700"
+                >
+                  More Settings
+                  <span className="ml-2">{showSettings ? "▲" : "▼"}</span>
+                </button>
+
+                {showSettings && (
+                  <div className="ml-4 mt-2 flex flex-col gap-2">
+                    <Link href="/archive" className="text-black hover:text-blue-700">
+                      Archive
+                    </Link>
+                    <button
+                      onClick={handleChangePassword}
+                      className="text-black hover:text-blue-700 text-left"
+                    >
+                      Change Password
+                    </button>
+
+                    <button
+                      onClick={() => setShowDeleteConfirm(true)}
+                      className="text-red-600 text-left"
+                    >
+                      Delete Account
+                    </button>
+                  </div>
+                )}
+              </div>
               <button
-                onClick={handleDeleteAccount}
-                className="text-black hover:text-blue-700 text-left"
-              >
-                Delete Account
-              </button>
-              <button
-                onClick={() => signOut({ callbackUrl: '/' })}
+                onClick={() => setShowConfirm(true)}
                 className="px-3 py-1 bg-red-600 text-white rounded hover:bg-red-700 transition"
               >
                 Logout
               </button>
             </nav>
           )}
+
         </header>
       )}
+
+      {/* Confirmation Modal */}
+      {showConfirm && (
+        <div className="fixed inset-0 flex items-center justify-center bg-black/40 z-50">
+          <div className="bg-white p-6 rounded shadow-lg max-w-sm text-center">
+            <p className="mb-4 text-black">Are you sure you want to log out?</p>
+            <div className="flex justify-around">
+              <button
+                className="bg-green-600 text-white px-4 py-2 rounded"
+                onClick={handleLogout}
+              >
+                Yes
+              </button>
+              <button
+                className="bg-red-600 text-white px-4 py-2 rounded"
+                onClick={() => setShowConfirm(false)}
+              >
+                No
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+      {showDeleteConfirm && (
+        <div className="fixed inset-0 flex items-center justify-center bg-black/40 z-50">
+          <div className="bg-white p-6 rounded shadow-lg max-w-sm text-center">
+            <p className="mb-4 text-black">
+              Are you sure you want to delete your account? <br />
+              <span className="font-semibold">{session?.user?.email}</span> <br />
+              <span className="text-red-600 font-semibold">This action is irreversible.</span>
+            </p>
+            <div className="flex justify-around">
+              <button
+                className="bg-red-600 text-white px-4 py-2 rounded"
+                onClick={handleDeleteAccount}
+              >
+                Yes, Delete
+              </button>
+              <button
+                className="bg-gray-500 text-white px-4 py-2 rounded"
+                onClick={() => setShowDeleteConfirm(false)}
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
     </>
   );
 }

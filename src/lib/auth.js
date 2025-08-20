@@ -20,7 +20,11 @@ export const authOptions = {
         // Find user using Mongoose
         const user = await User.findOne({ email: credentials.email });
 
-        if (!user) return null;
+        if (!user) throw new Error('Invalid credentials');
+
+        if (!user.isVerified) {
+          throw new Error('EmailNotVerified'); // <- this triggers the toast above
+        }
 
         // Compare password
         const isValid = await bcrypt.compare(credentials.password, user.password);

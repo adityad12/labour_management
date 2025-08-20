@@ -2,6 +2,7 @@ import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import Navbar from "@/app/components/NavBar";
 import SessionProvider from "@/app/providers/SessionProvider";
+import { Toaster } from "react-hot-toast";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -25,6 +26,7 @@ export default function RootLayout({ children }) {
         <SessionProvider>
           <Navbar />
           <main className="p-6">{children}</main>
+          <Toaster position="top-right" reverseOrder={false} />
         </SessionProvider>
       </body>
     </html>

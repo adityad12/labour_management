@@ -22,6 +22,7 @@ export default function Dashboard() {
 
   const router = useRouter();
   const { data: session, status } = useSession();
+  
 
   // Redirect if not logged in
   useEffect(() => {

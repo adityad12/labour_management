@@ -1,10 +1,10 @@
-//src/app/owner/login/page.js
 'use client';
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { signIn } from 'next-auth/react';
 import Link from 'next/link';
+import { toast } from 'react-hot-toast';
 
 export default function OwnerLogin() {
   const [email, setEmail] = useState('');
@@ -18,11 +18,16 @@ export default function OwnerLogin() {
     const result = await signIn('credentials', {
       redirect: false,
       email,
-      password
+      password,
     });
 
     if (result.error) {
-      setError('Invalid email or password');
+      // If the error contains "not verified" flag
+      if (result.error === 'EmailNotVerified') {
+        toast.error('Please verify your email before logging in.');
+      } else {
+        setError('Invalid email or password');
+      }
     } else {
       router.push('/dashboard');
     }
@@ -57,13 +62,20 @@ export default function OwnerLogin() {
           Login
         </button>
       </form>
-            <p className="mt-4 text-sm text-center text-gray-600">
-              New here?{' '}
-              <Link href="/owner/register" className="text-blue-600 hover:underline">
-                Register
-              </Link>
-            </p>
 
+      <p className="mt-4 text-sm text-center text-gray-600">
+        New here?{' '}
+        <Link href="/owner/register" className="text-blue-600 hover:underline">
+          Register
+        </Link>
+      </p>
+
+      <p className="mt-4 text-sm text-center text-gray-600">
+        Forgot Password{' '}
+        <Link href="/owner/forgot-password" className="text-blue-600 hover:underline">
+          Click here
+        </Link>
+      </p>
     </div>
   );
 }

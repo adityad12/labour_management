@@ -42,7 +42,30 @@ const UserSchema = new mongoose.Schema({
     type: String,
     required: true,
   },
+
+  // 🔑 For reset password
+  resetPasswordToken: {
+    type: String,
+    default: null,
+  },
+  resetPasswordExpiry: {
+    type: Date,
+    default: null,
+  },
+
+  // 🔑 For email verification
+  isVerified: {
+    type: Boolean,
+    default: false,
+  },
+  verificationToken: {
+    type: String,
+    default: null,
+  },
+  verificationExpiry: {
+    type: Date,
+    default: null,
+  },
 });
 
 export default mongoose.models.User || mongoose.model("User", UserSchema);
-
