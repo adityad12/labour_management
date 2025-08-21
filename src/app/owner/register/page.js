@@ -73,7 +73,7 @@ export default function RegisterPage() {
   };
 
    const handleGoogleSignUp = () => {
-    signIn('google', { callbackUrl: '/owner/dashboard' });
+    signIn('google', { callbackUrl: '/dashboard' });
   };
 
   return (
