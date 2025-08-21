@@ -26,7 +26,7 @@ export const authOptions = {
         if (!isValid) throw new Error("Invalid credentials");
 
         return {
-          id: user._id.toString(), // ✅ store as string
+          id: user._id.toString(), // ✅ store as string in JWT
           name: `${user.firstName} ${user.lastName}`,
           email: user.email,
         };
@@ -48,28 +48,30 @@ export const authOptions = {
     async jwt({ token, user, account, profile }) {
       await dbConnect();
 
-      // Google login
-      if (account?.provider === "google") {
-        let existingUser = await User.findOne({ email: profile?.email });
-        if (!existingUser) {
-          existingUser = await User.create({
-            firstName: profile?.given_name || profile?.name?.split(" ")[0] || "",
-            lastName: profile?.family_name || profile?.name?.split(" ")[1] || "",
-            email: profile?.email,
-            isVerified: true,
-            password: "", // Google login, no password
-          });
-        }
-        token.id = existingUser._id.toString(); // ✅ ObjectId string
-        token.name = `${existingUser.firstName} ${existingUser.lastName}`;
-        token.email = existingUser.email;
-      }
-
       // Credentials login
       if (user) {
         token.id = user.id; // already string
         token.name = user.name;
         token.email = user.email;
+        return token;
+      }
+
+      // Google login first-time or returning
+      if (account?.provider === "google" && profile?.email) {
+        let existingUser = await User.findOne({ email: profile.email });
+        if (!existingUser) {
+          existingUser = await User.create({
+            firstName: profile.given_name || profile.name?.split(" ")[0] || "",
+            lastName: profile.family_name || profile.name?.split(" ")[1] || "",
+            email: profile.email,
+            isVerified: true,
+            password: "", // Google login, no password
+          });
+        }
+
+        token.id = existingUser._id.toString(); // ✅ always string
+        token.name = `${existingUser.firstName} ${existingUser.lastName}`;
+        token.email = existingUser.email;
       }
 
       return token;
@@ -77,7 +79,7 @@ export const authOptions = {
 
     async session({ session, token }) {
       session.user = {
-        id: token.id, // always string
+        id: token.id, // always MongoDB ObjectId string
         name: token.name,
         email: token.email,
       };
