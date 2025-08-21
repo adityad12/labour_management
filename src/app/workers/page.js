@@ -88,7 +88,7 @@ export default function Workers() {
   }, [workers]);
 
 
-  if (status === "loading" || loading) return <p>Loading workers...</p>;
+  if (status === "loading" || loading) return <p className="text-black">Loading workers...</p>;
   if (error) return <p className="text-black">Error: {error}</p>;
 
   return (

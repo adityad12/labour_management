@@ -22,7 +22,7 @@ const attendanceSchema = new mongoose.Schema({
   },
   history: [
     {
-      changedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User" }, // owner/admin id
+      changedBy: { type: String, required: true }, // owner/admin id
       oldStatus: { type: String, enum: ["present", "absent", "half"] },
       newStatus: { type: String, enum: ["present", "absent", "half"] },
       changedAt: { type: Date, default: Date.now },

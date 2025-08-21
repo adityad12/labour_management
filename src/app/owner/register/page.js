@@ -3,6 +3,8 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { toast } from "react-hot-toast";
+import { FcGoogle } from "react-icons/fc"; 
+import { signIn } from "next-auth/react"; 
 
 export default function RegisterPage() {
   const [firstName, setFirstName] = useState('');
@@ -70,6 +72,10 @@ export default function RegisterPage() {
     }
   };
 
+   const handleGoogleSignUp = () => {
+    signIn('google', { callbackUrl: '/owner/dashboard' });
+  };
+
   return (
     <form onSubmit={handleSubmit}>
       <div className="max-w-md mx-auto mt-20 p-8 border border-gray-300 rounded-lg shadow-md bg-white">
@@ -121,6 +127,14 @@ export default function RegisterPage() {
         <button type="submit" disabled={loading}
           className="w-full bg-blue-700 text-white py-2 mt-4 rounded hover:bg-blue-800 transition disabled:opacity-50">
           {loading ? "Registering..." : "Register"}
+        </button>
+
+        <button
+          type="button"
+          onClick={handleGoogleSignUp}
+          className="w-full flex items-center text-black justify-center mt-4 py-2 border rounded hover:bg-gray-100 transition"
+        >
+          <FcGoogle className="mr-2 text-2xl" /> Sign up with Google
         </button>
 
         <p className="mt-4 text-sm text-center text-gray-600">

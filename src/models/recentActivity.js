@@ -2,11 +2,7 @@
 import mongoose from "mongoose";
 
 const recentActivitySchema = new mongoose.Schema({
-  ownerId: {
-    type: mongoose.Schema.Types.ObjectId,
-    ref: "User",
-    required: true,
-  },
+  ownerId: { type: String, required: true },
   workerId: {
     type: mongoose.Schema.Types.ObjectId,
     ref: "Worker",

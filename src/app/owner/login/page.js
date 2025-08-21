@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { signIn } from 'next-auth/react';
 import Link from 'next/link';
 import { toast } from 'react-hot-toast';
+import { FcGoogle } from 'react-icons/fc';
 
 export default function OwnerLogin() {
   const [email, setEmail] = useState('');
@@ -22,7 +23,6 @@ export default function OwnerLogin() {
     });
 
     if (result.error) {
-      // If the error contains "not verified" flag
       if (result.error === 'EmailNotVerified') {
         toast.error('Please verify your email before logging in.');
       } else {
@@ -33,10 +33,16 @@ export default function OwnerLogin() {
     }
   };
 
+  const handleGoogleLogin = async () => {
+    // Redirect to Google OAuth, then back to dashboard
+    await signIn('google', { callbackUrl: '/dashboard' });
+  };
+
   return (
     <div className="max-w-md mx-auto mt-20 p-6 border border-black rounded shadow">
       <h1 className="text-2xl text-black font-bold mb-4">Owner Login</h1>
       {error && <p className="text-red-500 mb-2">{error}</p>}
+
       <form onSubmit={handleLogin} className="space-y-4">
         <input
           type="email"
@@ -62,6 +68,15 @@ export default function OwnerLogin() {
           Login
         </button>
       </form>
+
+      {/* Google Login Button */}
+      <button
+        onClick={handleGoogleLogin}
+        className="w-full mt-4 flex text-black items-center justify-center border border-gray-400 rounded py-2 hover:bg-gray-100 transition"
+      >
+        <FcGoogle className="mr-2 text-2xl" />
+        Continue with Google
+      </button>
 
       <p className="mt-4 text-sm text-center text-gray-600">
         New here?{' '}

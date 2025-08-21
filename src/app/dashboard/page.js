@@ -101,7 +101,7 @@ export default function Dashboard() {
         const res = await fetch("/api/recent-activities?limit=5", {
           credentials: "include",
         });
-        if (!res.ok) throw new Error("Failed to fetch activities");
+        if (!res.ok) throw new Error("Failed to fetch activities, Try Refreshing Page");
         const data = await res.json();
 
         if (Array.isArray(data)) {

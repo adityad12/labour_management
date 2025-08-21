@@ -7,7 +7,7 @@ const archivedWorkerSchema = new mongoose.Schema({
   phone: String,
   wageType: String,
   wageAmount: Number,
-  OwnerId: mongoose.Schema.Types.ObjectId,
+  OwnerId: String,
   archivedAt: { type: Date, default: Date.now },
 }, { timestamps: true });
 

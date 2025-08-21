@@ -1,5 +1,4 @@
 import { getToken } from "next-auth/jwt";
-import mongoose from "mongoose";
 import dbConnect from "@/lib/dbConnect";
 import BorrowTransaction from "@/models/borrowTransaction"; // uses model name "BorrowTransaction"
 
@@ -7,9 +6,17 @@ const secret = process.env.NEXTAUTH_SECRET;
 
 export async function GET(req) {
   try {
-    const token = await getToken({ req, secret, secureCookie: process.env.NODE_ENV === "production", });
+    const token = await getToken({ 
+      req, 
+      secret, 
+      secureCookie: process.env.NODE_ENV === "production",
+    });
+
     if (!token?.sub) {
-      return new Response(JSON.stringify({ success: false, message: "Unauthorized" }), { status: 401 });
+      return new Response(
+        JSON.stringify({ success: false, message: "Unauthorized" }), 
+        { status: 401 }
+      );
     }
 
     const { searchParams } = new URL(req.url);
@@ -17,10 +24,8 @@ export async function GET(req) {
 
     await dbConnect();
 
-    // Convert token.sub to ObjectId for querying ownerId
-    const ownerObjectId = new mongoose.Types.ObjectId(token.sub);
-
-    const transactions = await BorrowTransaction.find({ ownerId: ownerObjectId })
+    // Use token.sub directly, since ownerId is now a string
+    const transactions = await BorrowTransaction.find({ ownerId: token.sub })
       .sort({ createdAt: -1 })
       .limit(limit)
       .populate("workerId", "firstName lastName"); // get worker name
@@ -43,8 +48,12 @@ export async function GET(req) {
       }),
       { status: 200 }
     );
+
   } catch (err) {
     console.error("Error fetching borrow transactions:", err);
-    return new Response(JSON.stringify({ success: false, message: "Server error" }), { status: 500 });
+    return new Response(
+      JSON.stringify({ success: false, message: "Server error" }), 
+      { status: 500 }
+    );
   }
 }

@@ -1,12 +1,7 @@
 import mongoose from 'mongoose';
 
 const WorkerSchema = new mongoose.Schema({
-  OwnerId: {
-    type: mongoose.Schema.Types.ObjectId,
-    ref: "User", // or your user collection/model
-    required: true,
-  },
-
+  OwnerId: { type: String, required: true },
   firstName: {
     type: String,
     required: true,

@@ -18,7 +18,7 @@ export async function GET() {
 
     await dbConnect();
 
-    const ownerId = new mongoose.Types.ObjectId(session.user.id);
+    const ownerId = session.user.id;
 
     // Aggregate credits
     const creditsAgg = await SalaryTransaction.aggregate([
