@@ -3,7 +3,8 @@ import { getToken } from "next-auth/jwt";
 import dbConnect from "@/lib/dbConnect";
 import SalaryTransaction from "@/models/salaryTransaction";
 import BorrowTransaction from "@/models/borrowTransaction";
-import RecentActivity from "@/models/recentActivity"; // <-- new model
+import RecentActivity from "@/models/recentActivity";
+import Worker from "@/models/worker"; 
 
 const secret = process.env.NEXTAUTH_SECRET;
 
@@ -19,19 +20,19 @@ export async function GET(req) {
     const limit = parseInt(searchParams.get("limit")) || 5;
 
     // --- Salary transactions
-    const salaryTx = await SalaryTransaction.find({ ownerId: token.sub })
+    const salaryTx = await SalaryTransaction.find({ ownerId: token.id })
       .populate("workerId")
       .sort({ date: -1 })
       .limit(limit);
 
     // --- Borrow transactions
-    const borrowTx = await BorrowTransaction.find({ ownerId: token.sub })
+    const borrowTx = await BorrowTransaction.find({ ownerId: token.id })
       .populate("workerId")
       .sort({ date: -1 })
       .limit(limit);
 
     // --- Worker activities (added/deleted)
-    const workerTx = await RecentActivity.find({ ownerId: token.sub })
+    const workerTx = await RecentActivity.find({ ownerId: token.id })
       .populate("workerId")
       .sort({ date: -1 })
       .limit(limit);

@@ -30,7 +30,7 @@ export async function POST(req, context) {
     const { id } =await context.params;
 
     // 1. Find the worker
-    const worker = await Worker.findOne({ _id: id, OwnerId: token.sub });
+    const worker = await Worker.findOne({ _id: id, OwnerId: token.id });
     if (!worker) {
       return NextResponse.json(
         { success: false, message: "Worker not found" },
@@ -58,7 +58,7 @@ export async function POST(req, context) {
 
     // 4. Log to RecentActivity ✅
     await RecentActivity.create({
-      ownerId: token.sub,
+      ownerId: token.id,
       workerId: worker._id,
       type: "worker_archived",
       note: `Archived ${worker.firstName} ${worker.lastName}`,

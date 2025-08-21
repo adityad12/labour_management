@@ -217,6 +217,12 @@ export default function AttendancePage() {
           ))}
         </Swiper>
       )}
+      {/* Edit link */}
+      <div className="mt-6">
+        <Link href="/attendance/history" className="text-blue-500 underline">
+          Edit Today&apos;s Attendance
+        </Link>
+      </div>
 
       <h2 className="text-xl font-semibold mb-4 text-black mt-10 text-center">
         Weekly Attendance Charts
@@ -228,12 +234,6 @@ export default function AttendancePage() {
         ))}
       </div>
 
-      {/* Edit link */}
-      <div className="mt-6">
-        <Link href="/attendance/history" className="text-blue-500 underline">
-          Edit Today&apos;s Attendance
-        </Link>
-      </div>
     </div>
   );
 }

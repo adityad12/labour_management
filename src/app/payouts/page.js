@@ -12,6 +12,8 @@ export default function SalaryPage() {
   const [activities, setActivities] = useState([]);
   const [limit, setLimit] = useState(5);
   const [refresh, setRefresh] = useState(false);
+  const [todaysAttendance, setTodaysAttendance] = useState([]);
+
 
   const [loadingWorkers, setLoadingWorkers] = useState(true);
   const [workersError, setWorkersError] = useState("");
@@ -80,6 +82,18 @@ export default function SalaryPage() {
       .finally(() => setLoadingActivities(false));
   }, [limit, refresh]);
 
+  // Fetch today's attendance
+  useEffect(() => {
+    fetch("/api/attendance/today", { credentials: "include" })
+      .then((res) => res.json())
+      .then((data) => {
+        if (data.success) setTodaysAttendance(data.attendance);
+        else setTodaysAttendance([]);
+      })
+      .catch(() => setTodaysAttendance([]));
+  }, [refresh]);
+
+
   // ⚡ Handle salary payment
   async function handlePay(e) {
     e.preventDefault();
@@ -93,11 +107,18 @@ export default function SalaryPage() {
 
     // ⚠️ Edge case: remaining due < daily wage
     const remainingDue = (duePayment || 0) - paymentAmount;
-    if (remainingDue > 0 && remainingDue < worker.wageAmount) {
+
+    // check if today’s attendance is marked
+    const hasAttendanceToday = todaysAttendance.some(
+      (record) => record.workerId === selectedWorker
+    );
+
+    if (hasAttendanceToday && remainingDue > 0 && remainingDue < worker.wageAmount) {
       setPendingPaymentAmount(paymentAmount);
       setShowWarning(true);
       return;
     }
+
 
     await proceedPayment(paymentAmount);
   }

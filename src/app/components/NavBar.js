@@ -60,6 +60,11 @@ export default function Navbar() {
     setDropdownOpen(false);
   };
 
+  const handleEditDetails = async () => {
+    router.push("/owner/edit-details");
+    setDropdownOpen(false);
+  };
+
   if (status === "loading") {
     return (
       <header className="flex justify-between items-center px-6 py-4 shadow-md bg-white">
@@ -118,6 +123,12 @@ export default function Navbar() {
 
                   {dropdownOpen && (
                     <div className="absolute right-0 mt-2 w-48 bg-white border border-gray-200 rounded-lg shadow-lg z-50 overflow-hidden">
+                      <button
+                        onClick={handleEditDetails}
+                        className="w-full text-left px-4 py-2 text-black hover:bg-gray-100 transition duration-150"
+                      >
+                        Edit Account Details
+                      </button>
                       <Link
                         href="/archive"
                         className="block px-4 py-2 text-black hover:bg-gray-100 transition duration-150"
@@ -170,14 +181,14 @@ export default function Navbar() {
           {/* Mobile Menu */}
           {isOpen && (
             <nav className="md:hidden text-black mt-2 flex flex-col gap-3 bg-gray-100 p-4 rounded-lg">
-              <span className="font-medium">{session.user.name || session.user.email}</span>
+              <span className="text-xl font-['Montserrat']">{session.user.name || session.user.email}</span>
               <NavLinks />
 
               {/* More Settings Dropdown */}
               <div className="flex flex-col">
                 <button
                   onClick={() => setShowSettings(!showSettings)}
-                  className="flex justify-between items-center text-black hover:text-blue-700"
+                  className="flex justify-between items-center text-lg  text-black hover:text-blue-700"
                 >
                   More Settings
                   <span className="ml-2">{showSettings ? "▲" : "▼"}</span>
@@ -185,6 +196,12 @@ export default function Navbar() {
 
                 {showSettings && (
                   <div className="ml-4 mt-2 flex flex-col gap-2">
+                    <button
+                      onClick={handleEditDetails}
+                      className="text-black hover:text-blue-700 text-left"
+                    >
+                      Edit Account Details
+                    </button>
                     <Link href="/archive" className="text-black hover:text-blue-700">
                       Archive
                     </Link>

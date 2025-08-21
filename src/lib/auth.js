@@ -8,7 +8,7 @@ import bcrypt from "bcryptjs";
 
 export const authOptions = {
   providers: [
-    // Credentials login
+    // 🔑 Credentials login
     CredentialsProvider({
       name: "Credentials",
       credentials: {
@@ -16,24 +16,31 @@ export const authOptions = {
         password: { label: "Password", type: "password" },
       },
       async authorize(credentials) {
-        await dbConnect();
+        try {
+          await dbConnect();
 
-        const user = await User.findOne({ email: credentials.email });
-        if (!user) throw new Error("Invalid credentials");
-        if (!user.isVerified) throw new Error("EmailNotVerified");
+          // Make sure to select password explicitly
+          const user = await User.findOne({ email: credentials.email }).select("+password");
 
-        const isValid = await bcrypt.compare(credentials.password, user.password);
-        if (!isValid) throw new Error("Invalid credentials");
+          if (!user) throw new Error("Invalid credentials");
+          if (!user.isVerified) throw new Error("EmailNotVerified");
 
-        return {
-          id: user._id.toString(), // ✅ store as string in JWT
-          name: `${user.firstName} ${user.lastName}`,
-          email: user.email,
-        };
+          const isValid = await bcrypt.compare(credentials.password, user.password);
+          if (!isValid) throw new Error("Invalid credentials");
+
+          return {
+            id: user._id.toString(),
+            name: `${user.firstName} ${user.lastName}`,
+            email: user.email,
+          };
+        } catch (err) {
+          console.error(err);
+          return null;
+        }
       },
     }),
 
-    // Google login
+    // 🔑 Google login
     GoogleProvider({
       clientId: process.env.GOOGLE_CLIENT_ID,
       clientSecret: process.env.GOOGLE_CLIENT_SECRET,
@@ -48,15 +55,15 @@ export const authOptions = {
     async jwt({ token, user, account, profile }) {
       await dbConnect();
 
-      // Credentials login
-      if (user) {
-        token.id = user.id; // already string
+      // Case 1: Credentials login
+      if (user && account?.provider === "credentials") {
+        token.id = user.id;
         token.name = user.name;
         token.email = user.email;
         return token;
       }
 
-      // Google login first-time or returning
+      // Case 2: Google login
       if (account?.provider === "google" && profile?.email) {
         let existingUser = await User.findOne({ email: profile.email });
         if (!existingUser) {
@@ -69,7 +76,7 @@ export const authOptions = {
           });
         }
 
-        token.id = existingUser._id.toString(); // ✅ always string
+        token.id = existingUser._id.toString();
         token.name = `${existingUser.firstName} ${existingUser.lastName}`;
         token.email = existingUser.email;
       }
@@ -79,7 +86,7 @@ export const authOptions = {
 
     async session({ session, token }) {
       session.user = {
-        id: token.id, // always MongoDB ObjectId string
+        id: token.id,
         name: token.name,
         email: token.email,
       };
@@ -88,7 +95,7 @@ export const authOptions = {
   },
 
   pages: {
-    signIn: "/owner/login",
+    signIn: "/owner/login", // custom login page
   },
 
   debug: process.env.NODE_ENV === "development",

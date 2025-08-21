@@ -29,7 +29,7 @@ export async function DELETE(req, { params }) {
     // Ensure the archived worker belongs to the logged-in owner
     const worker = await ArchivedWorker.findOne({
       _id: id,
-      OwnerId: token.sub,
+      OwnerId: token.id,
     });
 
     if (!worker) {
@@ -47,7 +47,7 @@ export async function DELETE(req, { params }) {
 
     // ✅ Add entry in RecentActivity
     await RecentActivity.create({
-      ownerId: token.sub,
+      ownerId: token.id,
       workerId: _id,
       type: "worker_deleted",
       note: `Permanently deleted ${firstName} ${lastName}`,

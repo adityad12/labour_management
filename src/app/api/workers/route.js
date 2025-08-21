@@ -26,7 +26,7 @@ export async function GET(req) {
       );
     }
 
-    const workers = await Worker.find({ OwnerId: token.sub })
+    const workers = await Worker.find({ OwnerId: token.id })
       .sort({ createdAt: -1 })
       .lean();
 
@@ -81,7 +81,7 @@ export async function POST(req) {
 
     // ✅ Create Worker
     const newWorker = await Worker.create({
-      OwnerId: token.sub,
+      OwnerId: token.id,
       firstName,
       lastName,
       phone,
@@ -90,10 +90,18 @@ export async function POST(req) {
       borrowedAmount: borrowed,
     });
 
+        // ✅ Log activity
+    await RecentActivity.create({
+      ownerId: token.id,
+      workerId: newWorker._id,
+      type: "worker_added",
+      note: `Added ${firstName} ${lastName}`,
+    });
+
     // ✅ If borrowedAmount > 0, create a borrow transaction
     if (borrowed > 0) {
       await BorrowTransaction.create({
-        ownerId: token.sub,
+        ownerId: token.id,
         workerId: newWorker._id,
         type: "borrow",
         amount: borrowed,
@@ -101,14 +109,6 @@ export async function POST(req) {
         date: new Date(),
       });
     }
-
-    // ✅ Log activity
-    await RecentActivity.create({
-      ownerId: token.sub,
-      workerId: newWorker._id,
-      type: "worker_added",
-      note: `Added ${firstName} ${lastName}`,
-    });
 
     return NextResponse.json({
       success: true,

@@ -28,7 +28,7 @@ export async function GET(req) {
     const limit = parseInt(searchParams.get("limit") || "10", 10);
 
     // ✅ Fetch recent transactions for this owner
-    const recent = await SalaryTransaction.find({ ownerId: token.sub })
+    const recent = await SalaryTransaction.find({ ownerId: token.id })
       .populate("workerId", "firstName lastName") // show worker details
       .sort({ date: -1 }) // latest first
       .limit(limit)

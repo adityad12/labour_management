@@ -25,7 +25,7 @@ export async function GET(req) {
     }
 
     // Get owner’s workers
-    const workers = await Worker.find({ OwnerId: token.sub })
+    const workers = await Worker.find({ OwnerId: token.id })
       .sort({ createdAt: -1 })
       .lean();
 

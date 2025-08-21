@@ -1,97 +1,63 @@
-// lib/auth.js
-import NextAuth from "next-auth";
-import CredentialsProvider from "next-auth/providers/credentials";
-import GoogleProvider from "next-auth/providers/google";
+// src/app/api/auth/change-password/route.js
+import { getToken } from "next-auth/jwt";
+import { NextResponse } from "next/server";
+import bcrypt from "bcryptjs";
 import dbConnect from "@/lib/dbConnect";
 import User from "@/models/user";
-import bcrypt from "bcryptjs";
+import mongoose from "mongoose";
 
-export const authOptions = {
-  providers: [
-    // Credentials login
-    CredentialsProvider({
-      name: "Credentials",
-      credentials: {
-        email: { label: "Email", type: "text" },
-        password: { label: "Password", type: "password" },
-      },
-      async authorize(credentials) {
-        await dbConnect();
 
-        const user = await User.findOne({ email: credentials.email });
-        if (!user) throw new Error("Invalid credentials");
-        if (!user.isVerified) throw new Error("EmailNotVerified");
+const secret = process.env.NEXTAUTH_SECRET;
+const ObjectId = mongoose.Types.ObjectId;
 
-        const isValid = await bcrypt.compare(credentials.password, user.password);
-        if (!isValid) throw new Error("Invalid credentials");
+export async function POST(req) {
+  try {
+    await dbConnect();
 
-        return {
-          id: user._id.toString(), // ✅ store as string in JWT
-          name: `${user.firstName} ${user.lastName}`,
-          email: user.email,
-        };
-      },
-    }),
+    const token = await getToken({
+      req,
+      secret,
+      secureCookie: process.env.NODE_ENV === "production",
+    });
 
-    // Google login
-    GoogleProvider({
-      clientId: process.env.GOOGLE_CLIENT_ID,
-      clientSecret: process.env.GOOGLE_CLIENT_SECRET,
-    }),
-  ],
+    if (!token?.id) {
+      return NextResponse.json({ success: false, message: "Unauthorized" }, { status: 401 });
+    }
 
-  session: {
-    strategy: "jwt",
-  },
+    const { currentPassword, newPassword } = await req.json();
+    if (!currentPassword || !newPassword) {
+      return NextResponse.json({ success: false, message: "Missing fields" }, { status: 400 });
+    }
 
-  callbacks: {
-    async jwt({ token, user, account, profile }) {
-      await dbConnect();
+    // Get user
+    const user = await User.findById(new ObjectId(token.id));
+    if (!user) {
+      return NextResponse.json({ success: false, message: "User not found" }, { status: 404 });
+    }
 
-      // Credentials login
-      if (user) {
-        token.id = user.id; // already string
-        token.name = user.name;
-        token.email = user.email;
-        return token;
-      }
+    if (!user.password) {
+      return NextResponse.json(
+        { success: false, message: "You logged in with Google. Please set a password first." },
+        { status: 400 }
+      );
+    }
 
-      // Google login first-time or returning
-      if (account?.provider === "google" && profile?.email) {
-        let existingUser = await User.findOne({ email: profile.email });
-        if (!existingUser) {
-          existingUser = await User.create({
-            firstName: profile.given_name || profile.name?.split(" ")[0] || "",
-            lastName: profile.family_name || profile.name?.split(" ")[1] || "",
-            email: profile.email,
-            isVerified: true,
-            password: "", // Google login, no password
-          });
-        }
+    // Check current password
+    const isMatch = await bcrypt.compare(currentPassword, user.password);
+    if (!isMatch) {
+      return NextResponse.json({ success: false, message: "Incorrect current password" }, { status: 400 });
+    }
 
-        token.id = existingUser._id.toString(); // ✅ always string
-        token.name = `${existingUser.firstName} ${existingUser.lastName}`;
-        token.email = existingUser.email;
-      }
 
-      return token;
-    },
 
-    async session({ session, token }) {
-      session.user = {
-        id: token.id, // always MongoDB ObjectId string
-        name: token.name,
-        email: token.email,
-      };
-      return session;
-    },
-  },
+    // Hash new password
+    const hashedPassword = await bcrypt.hash(newPassword, 10);
+    user.password = hashedPassword;
+    await user.save();
 
-  pages: {
-    signIn: "/owner/login",
-  },
-
-  debug: process.env.NODE_ENV === "development",
-};
-
-export default NextAuth(authOptions);
+    return NextResponse.json({ success: true, message: "Password updated successfully" });
+  } catch (err) {
+    console.error("Change password error:", err);
+    return NextResponse.json({ success: false, message: "Server error" }, { status: 500 });
+  }
+}

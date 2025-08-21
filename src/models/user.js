@@ -14,18 +14,17 @@ const UserSchema = new mongoose.Schema({
   },
   organisation: {
     type: String,
-    default: "", // default empty string
+    default: "",
   },
   phone: {
     type: String,
     validate: {
       validator: function (v) {
-        // Only validate if phone is provided (non-empty)
         return !v || /^\+?[1-9]\d{9,14}$/.test(v);
       },
       message: (props) => `${props.value} is not a valid phone number!`,
     },
-    default: "", // allow empty string
+    default: "",
   },
   email: {
     type: String,
@@ -41,14 +40,14 @@ const UserSchema = new mongoose.Schema({
   },
   password: {
     type: String,
+    select: false, // 🔑 important: don’t return password by default
     validate: {
       validator: function (v) {
-        // Only validate if password is provided (non-empty)
         return !v || /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{12,}$/.test(v);
       },
       message: "Password must be at least 12 characters, include 1 uppercase, 1 lowercase, and 1 number",
     },
-    default: "", // allow empty string
+    default: "",
   },
 
   // 🔑 For reset password
@@ -75,5 +74,14 @@ const UserSchema = new mongoose.Schema({
     default: null,
   },
 });
+
+// 🔹 Add a virtual field to check if user has a password
+UserSchema.virtual("hasPassword").get(function () {
+  return !!this.password; // true if password exists
+});
+
+// 🔹 Ensure virtuals are included when converting to JSON
+UserSchema.set("toJSON", { virtuals: true });
+UserSchema.set("toObject", { virtuals: true });
 
 export default mongoose.models.User || mongoose.model("User", UserSchema);

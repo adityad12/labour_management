@@ -21,7 +21,7 @@ export async function GET(req) {
 
     // Fetch only archived workers for this owner
     const archivedWorkers = await ArchivedWorker
-      .find({ OwnerId: token.sub }) // filter by owner
+      .find({ OwnerId: token.id }) // filter by owner
       .sort({ createdAt: -1 });
 
     return NextResponse.json({

@@ -24,8 +24,8 @@ export async function GET(req) {
 
     await dbConnect();
 
-    // Use token.sub directly, since ownerId is now a string
-    const transactions = await BorrowTransaction.find({ ownerId: token.sub })
+    // Use token.id directly, since ownerId is now a string
+    const transactions = await BorrowTransaction.find({ ownerId: token.id })
       .sort({ createdAt: -1 })
       .limit(limit)
       .populate("workerId", "firstName lastName"); // get worker name

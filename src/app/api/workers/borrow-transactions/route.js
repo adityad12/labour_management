@@ -21,7 +21,7 @@ export async function GET(req) {
     }
 
     // Fetch all workers for this owner
-    const workers = await Worker.find({ OwnerId: token.sub }).lean();
+    const workers = await Worker.find({ OwnerId: token.id }).lean();
 
     // Build an object { workerId: borrowedAmount }
     const borrowed = {};

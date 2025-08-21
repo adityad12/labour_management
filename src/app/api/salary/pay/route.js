@@ -33,7 +33,7 @@ export async function POST(req) {
     }
 
     // Validate worker
-    const worker = await Worker.findOne({ _id: workerId, OwnerId: token.sub });
+    const worker = await Worker.findOne({ _id: workerId, OwnerId: token.id });
     if (!worker) {
       return NextResponse.json(
         { success: false, error: "Worker not found" },
@@ -78,7 +78,7 @@ export async function POST(req) {
 
     // Create debit transaction
     const transaction = await SalaryTransaction.create({
-      ownerId: token.sub,
+      ownerId: token.id,
       workerId: worker._id,
       amount,
       type: "debit",

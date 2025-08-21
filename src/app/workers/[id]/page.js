@@ -302,7 +302,7 @@ export default function WorkerPage() {
                   ) : a.type === "repay" ? (
                     <>Repaid ₹{a.amount}</>
                   ) : a.type === "credit" ? (
-                    <>Worker earned (Pending Payout) ₹{a.amount}</>
+                    <>Worker earned (Pending Payout) ({a.note}) ₹{a.amount}</>
                   ) : a.type === "debit" ? (
                     <>Salary paid ₹{a.amount}</>
                   ) : (

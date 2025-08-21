@@ -36,7 +36,7 @@ export async function POST(req, { params }) {
 
     // ✅ Create transaction log with type + ownerId
     await BorrowTransaction.create({
-      ownerId: token.sub,         // owner reference
+      ownerId: token.id,         // owner reference
       workerId: id,
       type: "repay",              // mark as repayment
       amount: Number(amount),

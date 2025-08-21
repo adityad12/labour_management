@@ -88,7 +88,7 @@ export default function EditWorkerForm({ worker }) {
             >
               Daily
             </button>
-            <button
+            {/*<button
               type="button"
               className={`flex-1 py-3 px-4 rounded-lg shadow text-white ${
                 wageType === "monthly" ? "bg-blue-600" : "bg-gray-400"
@@ -96,7 +96,7 @@ export default function EditWorkerForm({ worker }) {
               onClick={() => setWageType("monthly")}
             >
               Monthly
-            </button>
+            </button>*/}
           </div>
         </div>
 

@@ -58,7 +58,7 @@ export async function POST(req) {
     if (creditAmount > 0) {
       // record salary transaction with ownerId
       await SalaryTransaction.create({
-        ownerId: token.sub,
+        ownerId: token.id,
         workerId,
         type: "credit",
         amount: creditAmount,

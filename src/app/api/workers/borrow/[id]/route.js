@@ -31,7 +31,7 @@ export async function POST(req, { params }) {
 
     // ✅ Create transaction log using reason
     await BorrowTransaction.create({
-    ownerId: token.sub,
+    ownerId: token.id,
     workerId: id,
     type: "borrow",
     amount: Number(amount),
