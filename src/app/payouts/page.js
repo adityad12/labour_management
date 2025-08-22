@@ -49,23 +49,26 @@ export default function SalaryPage() {
       .finally(() => setLoadingWorkers(false));
   }, []);
 
-  // Fetch due salary
+  // Fetch due salary from workers state instead of API
   useEffect(() => {
     if (!selectedWorker) {
       setDuePayment(null);
       return;
     }
+
     setLoadingDue(true);
     setDueError("");
-    fetch(`/api/salary/due/${selectedWorker}`, { credentials: "include" })
-      .then((res) => res.json())
-      .then((data) => {
-        if (data.success) setDuePayment(data.dueAmount);
-        else setDueError("Failed to load due payment");
-      })
-      .catch((err) => setDueError(err.message || "Something went wrong"))
-      .finally(() => setLoadingDue(false));
-  }, [selectedWorker]);
+
+    const worker = workers.find((w) => w._id === selectedWorker);
+    if (worker) {
+      setDuePayment(worker.dueSalary);
+    } else {
+      setDueError("Worker not found");
+    }
+
+    setLoadingDue(false);
+  }, [selectedWorker, workers]);
+
 
   // Fetch recent activities
   useEffect(() => {

@@ -3,8 +3,7 @@ import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth"; 
 import dbConnect from "@/lib/dbConnect";
-import SalaryTransaction from "@/models/salaryTransaction";
-import mongoose from "mongoose";
+import Worker from "@/models/worker";
 
 export async function GET() {
   try {
@@ -17,24 +16,13 @@ export async function GET() {
     }
 
     await dbConnect();
-
     const ownerId = session.user.id;
 
-    // Aggregate credits
-    const creditsAgg = await SalaryTransaction.aggregate([
-      { $match: { type: "credit", ownerId } },
-      { $group: { _id: null, totalCredits: { $sum: "$amount" } } },
-    ]);
+    // Fetch all workers of this owner
+    const workers = await Worker.find({ OwnerId: ownerId }).lean();
 
-    // Aggregate debits
-    const debitsAgg = await SalaryTransaction.aggregate([
-      { $match: { type: "debit", ownerId } },
-      { $group: { _id: null, totalDebits: { $sum: "$amount" } } },
-    ]);
-
-    const totalCredits = creditsAgg[0]?.totalCredits || 0;
-    const totalDebits = debitsAgg[0]?.totalDebits || 0;
-    const totalDue = totalCredits - totalDebits;
+    // Sum the dueSalary field of all workers
+    const totalDue = workers.reduce((sum, worker) => sum + (worker.dueSalary || 0), 0);
 
     return NextResponse.json({ success: true, totalDue });
   } catch (err) {

@@ -20,6 +20,12 @@ export default function RegisterPage() {
   const handleSubmit = async (e) => {
     e.preventDefault();
 
+    // Trim phone: remove spaces anywhere
+    const trimmedPhone = phone.replace(/\s+/g, '').trim();
+
+    // Optional: trim email too
+    const trimmedEmail = email.trim();
+
     if (password !== retypePassword) {
       alert("Passwords do not match");
       return;
@@ -32,13 +38,13 @@ export default function RegisterPage() {
     }
 
     const phoneRegex = /^[6-9]\d{9}$/;
-    if (!phoneRegex.test(phone)) {
+    if (!phoneRegex.test(trimmedPhone)) {
       alert("Enter a valid Indian Phone Number");
       return;
     }
 
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!emailRegex.test(email)) {
+    if (!emailRegex.test(trimmedEmail)) {
       alert("Please enter a valid email address.");
       return;
     }
@@ -48,7 +54,14 @@ export default function RegisterPage() {
     const res = await fetch("/api/owner/register", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ firstName, lastName, organisation, phone, email, password }),
+      body: JSON.stringify({ 
+        firstName, 
+        lastName, 
+        organisation, 
+        phone: trimmedPhone, // use trimmed phone
+        email: trimmedEmail, // use trimmed email
+        password 
+      }),
     });
 
     const data = await res.json();
@@ -72,7 +85,7 @@ export default function RegisterPage() {
     }
   };
 
-   const handleGoogleSignUp = () => {
+  const handleGoogleSignUp = () => {
     signIn('google', { callbackUrl: '/dashboard' });
   };
 
@@ -81,51 +94,74 @@ export default function RegisterPage() {
       <div className="max-w-md mx-auto mt-20 p-8 border border-gray-300 rounded-lg shadow-md bg-white">
         <h2 className="text-2xl font-semibold mb-6 text-center text-black">Register</h2>
 
-        {/* Inputs same as before */}
         <div className="mb-4">
           <label className="block text-sm font-medium text-black mb-1">First Name</label>
-          <input className="w-full border border-gray-300 px-4 py-2 rounded text-black"
-            value={firstName} onChange={(e) => setFirstName(e.target.value)} required autoComplete="on" />
+          <input
+            className="w-full border border-gray-300 px-4 py-2 rounded text-black"
+            value={firstName} onChange={(e) => setFirstName(e.target.value)}
+            required autoComplete="on"
+          />
         </div>
 
         <div className="mb-4">
           <label className="block text-sm font-medium text-black mb-1">Last Name</label>
-          <input className="w-full border border-gray-300 px-4 py-2 rounded text-black"
-            value={lastName} onChange={(e) => setLastName(e.target.value)} required autoComplete="on" />
+          <input
+            className="w-full border border-gray-300 px-4 py-2 rounded text-black"
+            value={lastName} onChange={(e) => setLastName(e.target.value)}
+            required autoComplete="on"
+          />
         </div>
 
         <div className="mb-4">
           <label className="block text-sm font-medium text-black mb-1">Organisation Name</label>
-          <input className="w-full border border-gray-300 px-4 py-2 rounded text-black"
-            value={organisation} onChange={(e) => setOrganisation(e.target.value)} required autoComplete="on" />
+          <input
+            className="w-full border border-gray-300 px-4 py-2 rounded text-black"
+            value={organisation} onChange={(e) => setOrganisation(e.target.value)}
+            required autoComplete="on"
+          />
         </div>
 
         <div className="mb-4">
           <label className="block text-sm font-medium text-black mb-1">Phone Number</label>
-          <input className="w-full border border-gray-300 px-4 py-2 rounded text-black"
-            value={phone} onChange={(e) => setPhone(e.target.value)} type="tel" required autoComplete="on" />
+          <input
+            className="w-full border border-gray-300 px-4 py-2 rounded text-black"
+            value={phone} onChange={(e) => setPhone(e.target.value)}
+            type="tel" required autoComplete="on"
+          />
         </div>
 
         <div className="mb-4">
           <label className="block text-sm font-medium text-black mb-1">Email</label>
-          <input className="w-full border border-gray-300 px-4 py-2 rounded text-black"
-            value={email} onChange={(e) => setEmail(e.target.value)} type="email" required autoComplete="on" />
+          <input
+            className="w-full border border-gray-300 px-4 py-2 rounded text-black"
+            value={email} onChange={(e) => setEmail(e.target.value)}
+            type="email" required autoComplete="on"
+          />
         </div>
 
         <div className="mb-4">
           <label className="block text-sm font-medium text-black mb-1">Password</label>
-          <input className="w-full border border-gray-300 px-4 py-2 rounded text-black"
-            value={password} onChange={(e) => setPassword(e.target.value)} type="password" required />
+          <input
+            className="w-full border border-gray-300 px-4 py-2 rounded text-black"
+            value={password} onChange={(e) => setPassword(e.target.value)}
+            type="password" required
+          />
         </div>
 
         <div className="mb-6">
           <label className="block text-sm font-medium text-black mb-1">Retype Password</label>
-          <input className="w-full border border-gray-300 px-4 py-2 rounded text-black"
-            value={retypePassword} onChange={(e) => setRetypePassword(e.target.value)} type="password" required />
+          <input
+            className="w-full border border-gray-300 px-4 py-2 rounded text-black"
+            value={retypePassword} onChange={(e) => setRetypePassword(e.target.value)}
+            type="password" required
+          />
         </div>
 
-        <button type="submit" disabled={loading}
-          className="w-full bg-blue-700 text-white py-2 mt-4 rounded hover:bg-blue-800 transition disabled:opacity-50">
+        <button
+          type="submit"
+          disabled={loading}
+          className="w-full bg-blue-700 text-white py-2 mt-4 rounded hover:bg-blue-800 transition disabled:opacity-50"
+        >
           {loading ? "Registering..." : "Register"}
         </button>
 

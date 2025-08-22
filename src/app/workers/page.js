@@ -7,13 +7,13 @@ import ActionButton from "@/app/components/ActionButton";
 
 export default function Workers() {
   const [workers, setWorkers] = useState([]);
-  const [dueSalaries, setDueSalaries] = useState({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [actionMode, setActionMode] = useState("detail"); // "edit" | "delete" | "detail"
   const router = useRouter();
   const { data: session, status } = useSession();
-  const [borrowedAmounts, setBorrowedAmounts] = useState({}); // { workerId: amount }
+  const [borrowedAmounts, setBorrowedAmounts] = useState({});
+   // { workerId: amount }
 
 
   // Redirect if unauthenticated
@@ -41,7 +41,7 @@ export default function Workers() {
   }, [status]);
 
   // Fetch due salaries
-  useEffect(() => {
+  {/*useEffect(() => {
     async function fetchDueSalaries() {
       try {
         const res = await fetch("/api/workers/due-salary"); // You need this endpoint
@@ -52,7 +52,7 @@ export default function Workers() {
       }
     }
     if (workers.length) fetchDueSalaries();
-  }, [workers]);
+  }, [workers]);*/}
 
   const handleEditWorker = (id) => router.push(`/workers/edit/${id}`);
 
@@ -164,7 +164,7 @@ export default function Workers() {
                       : `₹${worker.wageAmount}/month`}
                   </div>
                   <div className="text-l text-black">
-                    Salary Due: ₹{dueSalaries[worker._id] ?? 0}
+                    Salary Due: ₹{worker.dueSalary ?? 0}
                   </div>
                   <div className="text-l text-black">
                     Borrowed: ₹{borrowedAmounts[worker._id] ?? 0}

@@ -63,7 +63,7 @@ export async function POST(req) {
       );
     }
 
-    // Edge case check: if (balance - amount < worker.dailyWage)
+    // Edge case check
     if (balance - amount < worker.dailyWage && !forceProceed) {
       return NextResponse.json(
         {
@@ -72,7 +72,7 @@ export async function POST(req) {
           message:
             "Payment will reduce balance below daily wage. Do you want to proceed?",
         },
-        { status: 409 } // 409 Conflict -> need confirmation
+        { status: 409 }
       );
     }
 
@@ -85,6 +85,10 @@ export async function POST(req) {
       date: new Date(),
       note: "Salary paid",
     });
+
+    // Update dueSalary
+    worker.dueSalary = Math.max(0, worker.dueSalary - amount);
+    await worker.save();
 
     // Lock attendance for today (only for this worker)
     await Attendance.updateOne(

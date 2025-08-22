@@ -59,11 +59,14 @@ export async function POST(req) {
       // record salary transaction with ownerId
       await SalaryTransaction.create({
         ownerId: token.id,
-        workerId,
+        workerId, 
         type: "credit",
         amount: creditAmount,
         note: `Attendance marked: ${status}`,
       });
+
+       worker.dueSalary += creditAmount;
+       await worker.save();
     }
 
     return NextResponse.json({ success: true, attendance: newAttendance });

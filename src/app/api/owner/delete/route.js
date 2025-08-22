@@ -30,7 +30,7 @@ export async function DELETE() {
 
     // 2. Delete Attendance linked to workers
     if (workerIds.length > 0) {
-      await Attendance.deleteMany({ worker: { $in: workerIds } });
+      await Attendance.deleteMany({ workerId: { $in: workerIds } });
     }
 
     // 3. Delete other collections

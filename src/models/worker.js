@@ -42,6 +42,13 @@ const WorkerSchema = new mongoose.Schema({
     min: 0,
   },
 
+    dueSalary: {  // New field
+    type: Number,
+    default: 0,
+    min: 0,
+  },
+
+
 }, { timestamps: true });
 
 export default mongoose.models.Worker || mongoose.model('Worker', WorkerSchema);

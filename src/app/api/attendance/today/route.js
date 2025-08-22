@@ -90,6 +90,19 @@ export async function PUT(req) {
       );
     }
 
+    // Calculate old and new credit amounts
+    let oldCredit = 0;
+    if (oldStatus === "present") oldCredit = worker.wageAmount;
+    else if (oldStatus === "half") oldCredit = worker.wageAmount / 2;
+
+    let newCredit = 0;
+    if (newStatus.toLowerCase() === "present") newCredit = worker.wageAmount;
+    else if (newStatus.toLowerCase() === "half") newCredit = worker.wageAmount / 2;
+
+    // Update dueSalary
+    worker.dueSalary = worker.dueSalary - oldCredit + newCredit;
+    await worker.save();
+
     // Delete only today's salary transaction for this attendance
     await SalaryTransaction.deleteMany({
       workerId,
@@ -97,17 +110,13 @@ export async function PUT(req) {
       date: { $gte: today, $lt: tomorrow },
     });
 
-    // Calculate new amount
-    let creditAmount = 0;
-    if (newStatus.toLowerCase() === "present") creditAmount = worker.wageAmount;
-    else if (newStatus.toLowerCase() === "half") creditAmount = worker.wageAmount / 2;
-
-    if (creditAmount > 0) {
+    // Create new salary transaction if amount > 0
+    if (newCredit > 0) {
       await SalaryTransaction.create({
         ownerId,
         workerId,
         type: "credit",
-        amount: creditAmount,
+        amount: newCredit,
         note: `Attendance marked: ${newStatus}`,
       });
     }

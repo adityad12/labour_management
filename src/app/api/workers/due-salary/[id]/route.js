@@ -44,7 +44,6 @@ export async function GET(req) {
 
     return NextResponse.json({
       success: true,
-      due: balance,
       transactions,
     });
   } catch (err) {

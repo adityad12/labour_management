@@ -27,14 +27,18 @@ export default function AddWorkerPage() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+
+    // Trim phone: remove all spaces
+    const trimmedPhone = phone.replace(/\s+/g, '').trim();
+
     try {
-      if (!isValidIndianPhone(phone)) {
+      if (!isValidIndianPhone(trimmedPhone)) {
         alert("Please enter a valid 10-digit Indian mobile number");
         return;
       }
 
       // Check if phone already exists
-      const checkRes = await fetch(`/api/workers?phone=${phone}`);
+      const checkRes = await fetch(`/api/workers?phone=${trimmedPhone}`);
       const checkData = await checkRes.json();
       if (checkData.exists) {
         alert("Phone number already registered!");
@@ -48,7 +52,7 @@ export default function AddWorkerPage() {
         body: JSON.stringify({
           firstName,
           lastName,
-          phone,
+          phone: trimmedPhone, // use trimmed phone
           wageType,
           wageAmount: Number(wageAmount),
           borrowedAmount: hasBorrowed ? Number(borrowedAmount) : 0 // Pass borrowed amount
@@ -119,15 +123,6 @@ export default function AddWorkerPage() {
               onClick={() => setWageType('daily')}
               className={`w-1/2 py-3 px-4 rounded-lg shadow text-black text-lg font-semibold transition ${wageType === 'daily' ? 'bg-blue-500' : 'bg-white hover:bg-blue-500'}`}
             >Daily Wage</button>
-            {/* 
-              <button
-                type="button"
-                onClick={() => setWageType('monthly')}
-                className={`w-1/2 py-3 px-4 rounded-lg shadow text-black text-lg font-semibold transition ${wageType === 'monthly' ? 'bg-blue-500' : 'bg-white hover:bg-blue-500'}`}
-              >
-                Monthly Wage
-              </button>
-              */}
           </div>
         </div>
 
