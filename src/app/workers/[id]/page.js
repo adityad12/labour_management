@@ -1,4 +1,5 @@
-"use client";
+'use client';
+
 import React, { useState, useEffect } from "react";
 import { useSession } from "next-auth/react";
 import { useRouter, usePathname } from "next/navigation";
@@ -25,46 +26,56 @@ export default function WorkerPage() {
   }, [status, router]);
 
   useEffect(() => {
-  if (status !== "authenticated" || !id) return;
+    if (status !== "authenticated" || !id) return;
 
-  async function fetchWorkerAndTransactions() {
-    try {
-      // Fetch worker
-      const res = await fetch(`/api/workers/${id}`, { method: "GET", credentials: "include" });
-      const data = await res.json();
-      if (!data.success) return setError("Worker not found");
-      setWorker(data.worker);
+    async function fetchWorkerAndTransactions() {
+      try {
+        // --- Fetch worker + attendance ---
+        const res = await fetch(`/api/workers/attendance/${id}`, {
+          method: "GET",
+          credentials: "include",
+        });
+        const data = await res.json();
+        if (data.success) setWorker(data.worker);
+        else return setError("Worker not found");
 
-      // Fetch salary transactions
-      const salaryRes = await fetch(`/api/workers/due-salary/${id}`, { method: "GET", credentials: "include" });
-      const salaryData = await salaryRes.json();
+        // --- Fetch salary transactions ---
+        const salaryRes = await fetch(`/api/workers/due-salary/${id}`, {
+          method: "GET",
+          credentials: "include",
+        });
+        const salaryData = await salaryRes.json();
 
-      // Fetch borrow transactions
-      const borrowRes = await fetch(`/api/workers/borrow-transactions/${id}`, { method: "GET", credentials: "include" });
-      const borrowData = await borrowRes.json();
+        // --- Fetch borrow transactions ---
+        const borrowRes = await fetch(`/api/workers/borrow-transactions/${id}`, {
+          method: "GET",
+          credentials: "include",
+        });
+        const borrowData = await borrowRes.json();
 
-      // Combine and sort
-      const combined = [
-        ...(salaryData.success ? salaryData.transactions : []),
-        ...(borrowData.success ? borrowData.transactions : []),
-      ].sort((a, b) => new Date(b.date) - new Date(a.date));
+        // --- Combine transactions ---
+        const combined = [
+          ...(salaryData.success ? salaryData.transactions : []),
+          ...(borrowData.success ? borrowData.transactions : []),
+        ].sort((a, b) => new Date(b.date) - new Date(a.date));
 
-      setTransactions(combined);
-    } catch (err) {
-      console.error("Failed to fetch worker or transactions:", err);
-      setError(err.message || "Something went wrong");
-    } finally {
-      setLoading(false);
+        setTransactions(combined);
+      } catch (err) {
+        console.error("Failed to fetch worker or transactions:", err);
+        setError(err.message || "Something went wrong");
+      } finally {
+        setLoading(false);
+      }
     }
-  }
 
-  fetchWorkerAndTransactions();
-}, [status, id]);
+    fetchWorkerAndTransactions();
+  }, [status, id]);
 
-  if (loading) return <p className="text-black">Loading worker...</p>;
-  if (error) return <p className="text-red-600">{error}</p>;
-  if (!worker) return <p>No worker found.</p>;
+  if (loading) return <p className="text-black mt-20 text-center">Loading worker...</p>;
+  if (error) return <p className="text-red-600 mt-20 text-center">{error}</p>;
+  if (!worker) return <p className="text-black mt-20 text-center">No worker found.</p>;
 
+  // --- Attendance helpers ---
   const isSameDay = (d1, d2) =>
     d1.getFullYear() === d2.getFullYear() &&
     d1.getMonth() === d2.getMonth() &&
@@ -89,7 +100,7 @@ export default function WorkerPage() {
 
     if (viewType === "weekly") {
       start = new Date(today);
-      start.setDate(today.getDate() - ((today.getDay() + 6) % 7));
+      start.setDate(today.getDate() - ((today.getDay() + 6) % 7)); // start of week
       end = new Date(start);
       end.setDate(start.getDate() + 6);
     } else {
@@ -159,8 +170,8 @@ export default function WorkerPage() {
       {/* Salary + Borrow */}
       <div className="bg-white shadow-md p-4 rounded-lg mt-6">
         <h2 className="text-xl text-black font-semibold mb-2">Salary & Borrow Information</h2>
-        <p className="text-black font-medium mb-2">Due Salary: ₹{worker.dueSalary.toLocaleString()}</p>
-        <p className="text-black font-medium mb-4">Current Borrowed Amount: ₹{worker.borrowedAmount.toLocaleString()}</p>
+        <p className="text-black font-medium mb-2">Due Salary: ₹{worker.dueSalary?.toLocaleString()}</p>
+        <p className="text-black font-medium mb-4">Current Borrowed Amount: ₹{worker.borrowedAmount?.toLocaleString()}</p>
 
         <div className="flex items-center gap-2 mb-2">
           <label className="text-black font-medium">Type:</label>
