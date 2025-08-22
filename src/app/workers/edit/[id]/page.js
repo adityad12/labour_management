@@ -15,6 +15,6 @@ export default function EditWorkerPage({ params }) {
     fetchWorker();
   }, [id]);
 
-  if (!worker) return <p>Loading...</p>;
+  if (!worker) return <p className="text-black">Loading...</p>;
   return <EditWorkerForm worker={worker} />;
 }

@@ -169,6 +169,7 @@ export default function Workers() {
                   <div className="text-l text-black">
                     Borrowed: ₹{borrowedAmounts[worker._id] ?? 0}
                   </div>
+                  
                 </div>
 
                 {/* Show action icon on top-right only if global actionMode is active */}

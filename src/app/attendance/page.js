@@ -15,6 +15,7 @@ export default function AttendancePage() {
   const [attendance, setAttendance] = useState({}); // workerId -> status
   const [showCards, setShowCards] = useState(false);
   const [workersAttendance, setWorkersAttendance] = useState([]);
+  const [loadingWorker, setLoadingWorker] = useState(null); // workerId being updated
 
   const today = new Date();
   const formattedDate = today.toLocaleDateString("en-IN", {
@@ -82,6 +83,7 @@ export default function AttendancePage() {
 
   // --- Mark attendance
   const markAttendance = async (id, status) => {
+    setLoadingWorker(id);
     setAttendance((prev) => ({ ...prev, [id]: "Updating..." }));
 
     try {
@@ -96,33 +98,22 @@ export default function AttendancePage() {
 
       if (!data.success) {
         console.error("Failed:", data.message);
-        setAttendance((prev) => {
-          const copy = { ...prev };
-          copy[id] = "Not Marked Yet";
-          return copy;
-        });
+        setAttendance((prev) => ({ ...prev, [id]: "Not Marked Yet" }));
         return;
       }
 
-      // ✅ Update UI for that worker
-      setAttendance((prev) => ({
-        ...prev,
-        [id]: status,
-      }));
-
-      // ✅ Re-fetch weekly attendance (update radial chart)
-      fetchWorkersAttendance();
+      setAttendance((prev) => ({ ...prev, [id]: status }));
     } catch (err) {
       console.error(err);
-      setAttendance((prev) => {
-        const copy = { ...prev };
-        copy[id] = "Not Marked Yet";
-        return copy;
-      });
+      setAttendance((prev) => ({ ...prev, [id]: "Not Marked Yet" }));
+    } finally {
+      setLoadingWorker(null);
+      fetchWorkersAttendance();
     }
   };
 
-  if (loading) return <p className="text-center text-black mt-10">Loading workers...</p>;
+  if (loading)
+    return <p className="text-center text-black mt-10">Loading workers...</p>;
   if (!workers || workers.length === 0)
     return <p className="text-center mt-10 text-black">No workers found.</p>;
 
@@ -164,7 +155,7 @@ export default function AttendancePage() {
         >
           {workers.map((worker) => (
             <SwiperSlide key={worker._id}>
-              <div className="bg-white border border-black my-10 shadow-2xl rounded-xl p-8 flex flex-col items-center max-w-md mx-auto">
+              <div className="bg-white border border-black my-10 shadow-2xl rounded-xl p-8 flex flex-col items-center max-w-md mx-auto relative">
                 <h2 className="text-xl text-black font-semibold mb-1">
                   {worker.firstName} {worker.lastName}
                 </h2>
@@ -175,34 +166,51 @@ export default function AttendancePage() {
                     : `₹${worker.wageAmount}/month`}
                 </p>
 
-                {attendance[worker._id] === "Not Marked Yet" ||
-                attendance[worker._id] === "Updating..." ? (
+                {loadingWorker === worker._id ? (
+                  <div className="flex justify-center items-center mt-4">
+                    <svg
+                      className="animate-spin h-6 w-6 text-blue-500"
+                      xmlns="http://www.w3.org/2000/svg"
+                      fill="none"
+                      viewBox="0 0 24 24"
+                    >
+                      <circle
+                        className="opacity-25"
+                        cx="12"
+                        cy="12"
+                        r="10"
+                        stroke="currentColor"
+                        strokeWidth="4"
+                      ></circle>
+                      <path
+                        className="opacity-75"
+                        fill="currentColor"
+                        d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"
+                      ></path>
+                    </svg>
+                  </div>
+                ) : attendance[worker._id] === "Not Marked Yet" ? (
                   <div className="flex flex-col sm:flex-row gap-3 justify-center items-center">
                     {["Present", "Half", "Absent"].map((type) => {
                       let color =
                         type === "Present"
                           ? "green"
-                          : type === "Half"
-                          ? "yellow"
-                          : "red";
+                          : type === "Red"
+                          ? "red"
+                          : "yellow";
                       return (
                         <button
                           key={type}
                           onClick={() => markAttendance(worker._id, type)}
-                          disabled={attendance[worker._id] === "Updating..."}
                           className={`${
-                            color === "green"
+                            type === "Present"
                               ? "bg-green-500 hover:bg-green-600"
-                              : color === "red"
+                              : type === "Absent"
                               ? "bg-red-500 hover:bg-red-600"
                               : "bg-yellow-500 hover:bg-yellow-600"
                           } text-white rounded-lg px-6 py-2 text-sm sm:text-base`}
                         >
-                          {type === "Present"
-                            ? "Present"
-                            : type === "Absent"
-                            ? "Absent"
-                            : "Half Day"}
+                          {type === "Half" ? "Half Day" : type}
                         </button>
                       );
                     })}
@@ -217,6 +225,7 @@ export default function AttendancePage() {
           ))}
         </Swiper>
       )}
+
       {/* Edit link */}
       <div className="mt-6">
         <Link href="/attendance/history" className="text-blue-500 underline">
@@ -228,12 +237,10 @@ export default function AttendancePage() {
         Weekly Attendance Charts
       </h2>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 mt-10">
-        {/* Render weekly attendance charts for each worker */}
         {workersAttendance?.workers?.map((worker) => (
           <WeeklyAttendanceChart key={worker._id} worker={worker} />
         ))}
       </div>
-
     </div>
   );
 }

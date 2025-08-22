@@ -8,8 +8,7 @@ const secret = process.env.NEXTAUTH_SECRET;
 
 export async function POST(req, { params }) {
   try {
-    const { id } = params;
-    console.log("Worker ID:", id);
+    const { id } =await params;
     await dbConnect();
 
     // ✅ Get owner from token

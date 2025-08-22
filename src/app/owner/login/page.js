@@ -12,15 +12,20 @@ export default function OwnerLogin() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const router = useRouter();
+  const [loading, setLoading] = useState(false);
 
   const handleLogin = async (e) => {
     e.preventDefault();
+
+    setLoading(true);
 
     const result = await signIn('credentials', {
       redirect: false,
       email,
       password,
     });
+
+    setLoading(false)
 
     if (result.error) {
       if (result.error === 'EmailNotVerified') {
@@ -63,9 +68,11 @@ export default function OwnerLogin() {
         />
         <button
           type="submit"
-          className="w-full bg-blue-600 text-white py-2 rounded hover:bg-blue-700"
+          disabled={loading}
+          className="w-full bg-blue-600 text-white py-2 rounded transition
+             hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed"
         >
-          Login
+          {loading ? "Logging in..." : "Login"}
         </button>
       </form>
 

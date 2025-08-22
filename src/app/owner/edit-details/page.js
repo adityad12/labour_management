@@ -19,6 +19,7 @@ export default function OwnerProfile() {
     password: "",
     confirmPassword: "",
   });
+  const [loading, setLoading] = useState(false);
 
 
     useEffect(() => {
@@ -65,6 +66,7 @@ export default function OwnerProfile() {
         return;
       }
     }
+    setLoading(true)
 
     const res = await fetch("/api/owner/update", {
       method: "PUT",
@@ -73,6 +75,8 @@ export default function OwnerProfile() {
     });
 
     const data = await res.json();
+    setLoading(false)
+
     if (data.success) {
         alert("Profile updated!");
         router.push("/dashboard")
@@ -139,7 +143,8 @@ export default function OwnerProfile() {
 
         <button
           type="submit"
-          className="w-full bg-blue-600 text-white p-2 rounded hover:bg-blue-700"
+          disabled={loading}
+          className="w-full bg-blue-600 text-white p-2 rounded hover:bg-blue-700 transition disabled:opacity-50 disabled:cursor-not-allowed"
         >
           Save Changes
         </button>

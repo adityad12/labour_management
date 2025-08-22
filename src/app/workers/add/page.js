@@ -12,6 +12,7 @@ export default function AddWorkerPage() {
   const [wageAmount, setWageAmount] = useState('');
   const [hasBorrowed, setHasBorrowed] = useState(false); // New field
   const [borrowedAmount, setBorrowedAmount] = useState(0); // New field
+  const [loading, setLoading] = useState(false);
 
   const { data: session, status } = useSession();
   const router = useRouter();
@@ -45,6 +46,8 @@ export default function AddWorkerPage() {
         return;
       }
 
+      setLoading(true);
+
       // Register worker
       const res = await fetch('/api/workers', {
         method: 'POST',
@@ -61,6 +64,8 @@ export default function AddWorkerPage() {
       });
 
       const data = await res.json();
+      setLoading(false);
+
       if (res.ok && data.success) router.push('/workers');
       else alert(data.error || 'Worker registration failed');
     } catch (error) {
@@ -170,8 +175,10 @@ export default function AddWorkerPage() {
         {/* Submit */}
         <button
           type="submit"
-          className="w-full bg-blue-700 text-white py-2 mt-4 rounded hover:bg-blue-800 transition"
-        >Register Worker</button>
+          disabled={loading}
+          className="w-full bg-blue-700 text-white py-2 mt-4 rounded transition 
+           hover:bg-blue-800 disabled:opacity-50 disabled:cursor-not-allowed"
+        >{loading ? "Registering Worker..." : "Register"}</button>
       </div>
     </form>
   );

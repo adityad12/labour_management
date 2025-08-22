@@ -30,7 +30,6 @@ export default function WorkerPage() {
 
     async function fetchWorkerAndTransactions() {
       try {
-        // --- Fetch worker + attendance ---
         const res = await fetch(`/api/workers/attendance/${id}`, {
           method: "GET",
           credentials: "include",
@@ -39,21 +38,18 @@ export default function WorkerPage() {
         if (data.success) setWorker(data.worker);
         else return setError("Worker not found");
 
-        // --- Fetch salary transactions ---
         const salaryRes = await fetch(`/api/workers/due-salary/${id}`, {
           method: "GET",
           credentials: "include",
         });
         const salaryData = await salaryRes.json();
 
-        // --- Fetch borrow transactions ---
         const borrowRes = await fetch(`/api/workers/borrow-transactions/${id}`, {
           method: "GET",
           credentials: "include",
         });
         const borrowData = await borrowRes.json();
 
-        // --- Combine transactions ---
         const combined = [
           ...(salaryData.success ? salaryData.transactions : []),
           ...(borrowData.success ? borrowData.transactions : []),
@@ -132,13 +128,30 @@ export default function WorkerPage() {
     })
     .slice(0, transactionFilter === "all" ? undefined : transactionFilter);
 
+  // --- Print handler ---
+  const handlePrint = () => {
+    window.print();
+  };
+
   return (
     <div className="p-6">
-      <h1 className="text-2xl text-black font-bold mb-2">{worker.firstName} {worker.lastName}</h1>
-      <p className="text-black mb-1">Phone: {worker.phone}</p>
-      <p className="text-black mb-4">
-        Wage: {worker.wageType === "daily" ? `₹${worker.wageAmount}/day` : `₹${worker.wageAmount}/month`}
-      </p>
+  {/* Worker name + Print button */}
+  <div className="flex justify-between items-center mb-2">
+    <h1 className="text-2xl text-black font-bold">
+      {worker.firstName} {worker.lastName}
+    </h1>
+    <button
+      onClick={handlePrint}
+      className="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700"
+    >
+      Print
+    </button>
+  </div>
+
+  <p className="text-black mb-1">Phone: {worker.phone}</p>
+  <p className="text-black mb-4">
+    Wage: {worker.wageType === "daily" ? `₹${worker.wageAmount}/day` : `₹${worker.wageAmount}/month`}
+  </p>
 
       {/* Attendance + Chart */}
       <div className="bg-white shadow-md p-4 rounded-lg flex flex-col md:flex-row gap-6">
@@ -172,6 +185,7 @@ export default function WorkerPage() {
         <h2 className="text-xl text-black font-semibold mb-2">Salary & Borrow Information</h2>
         <p className="text-black font-medium mb-2">Due Salary: ₹{worker.dueSalary?.toLocaleString()}</p>
         <p className="text-black font-medium mb-4">Current Borrowed Amount: ₹{worker.borrowedAmount?.toLocaleString()}</p>
+        <p className="text-black font-medium mb-4">Current Balance: ₹{Math.max(0,worker.borrowedAmount ? worker.borrowedAmount - worker.dueSalary : 0).toLocaleString()}</p>
 
         <div className="flex items-center gap-2 mb-2">
           <label className="text-black font-medium">Type:</label>

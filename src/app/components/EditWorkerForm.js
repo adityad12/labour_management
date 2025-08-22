@@ -9,14 +9,21 @@ export default function EditWorkerForm({ worker }) {
   const [wageType, setWageType] = useState(worker.wageType || "daily");
   const [wageAmount, setWageAmount] = useState(worker.wageAmount || "");
   const router = useRouter();
+  const [loading, setLoading] = useState(false);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+
+    setLoading(true)
+
     const res = await fetch(`/api/workers/${worker._id}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ firstName, lastName, phone, wageType, wageAmount }),
     });
+
+    setLoading(false)
+
     if (res.ok) {
       router.push("/workers");
       router.refresh();
@@ -117,9 +124,11 @@ export default function EditWorkerForm({ worker }) {
         {/* Submit */}
         <button
           type="submit"
-          className="w-full bg-green-700 text-white py-2 mt-4 rounded hover:bg-green-800 transition"
+          disabled={loading}
+          className="w-full bg-green-700 text-white py-2 mt-4 rounded transition
+                    hover:bg-green-800 disabled:opacity-50 disabled:cursor-not-allowed"
         >
-          Save Changes
+          {loading ? "Saving..." : "Save Changes"}
         </button>
       </div>
     </form>

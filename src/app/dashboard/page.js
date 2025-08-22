@@ -167,7 +167,7 @@ export default function Dashboard() {
         </div>
 
         {/* Stats Grid */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 mb-8">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
           <StatCard
             title="Today's Attendance"
             value={`${markedCount} / ${workersCount}`}
@@ -185,6 +185,11 @@ export default function Dashboard() {
           <StatCard
             title="Borrowed Money"
             value={`₹${totalBorrowed.toLocaleString()}`}
+            color="bg-red-100 text-red-800"
+          />
+            <StatCard
+            title="Balance Money"
+            value={`₹${Math.max(0, (totalBorrowed - totalDue)).toLocaleString()}`}
             color="bg-red-100 text-red-800"
           />
         </div>

@@ -13,7 +13,7 @@ export default function SalaryPage() {
   const [limit, setLimit] = useState(5);
   const [refresh, setRefresh] = useState(false);
   const [todaysAttendance, setTodaysAttendance] = useState([]);
-
+  const [loading, setLoading] = useState(false);
 
   const [loadingWorkers, setLoadingWorkers] = useState(true);
   const [workersError, setWorkersError] = useState("");
@@ -24,18 +24,18 @@ export default function SalaryPage() {
   const [loadingActivities, setLoadingActivities] = useState(true);
   const [activitiesError, setActivitiesError] = useState("");
 
-  // ⚠️ Warning modal state
   const [showWarning, setShowWarning] = useState(false);
   const [pendingPaymentAmount, setPendingPaymentAmount] = useState(0);
 
   const router = useRouter();
   const { data: session, status } = useSession(); 
 
+  // Redirect unauthenticated users
   useEffect(() => {
     if (status === "unauthenticated") router.push("/owner/login");
   }, [status, router]);
 
-  // Fetch workers
+  // Fetch all workers
   useEffect(() => {
     setLoadingWorkers(true);
     setWorkersError("");
@@ -49,26 +49,36 @@ export default function SalaryPage() {
       .finally(() => setLoadingWorkers(false));
   }, []);
 
-  // Fetch due salary from workers state instead of API
+  // Fetch single worker’s latest due payment
+  async function refreshWorkerDue(workerId) {
+    try {
+      setLoadingDue(true);
+      const res = await fetch(`/api/workers/${workerId}`, { credentials: "include" });
+      if (!res.ok) throw new Error("Failed to fetch worker");
+      const data = await res.json();
+      if (data.success) {
+        setDuePayment(data.worker.dueSalary);
+        setWorkers(prev =>
+          prev.map(w => (w._id === workerId ? data.worker : w))
+        );
+      } else {
+        setDueError("Worker not found");
+      }
+    } catch (err) {
+      setDueError(err.message || "Error fetching worker");
+    } finally {
+      setLoadingDue(false);
+    }
+  }
+
+  // Update due payment whenever a worker is selected
   useEffect(() => {
     if (!selectedWorker) {
       setDuePayment(null);
       return;
     }
-
-    setLoadingDue(true);
-    setDueError("");
-
-    const worker = workers.find((w) => w._id === selectedWorker);
-    if (worker) {
-      setDuePayment(worker.dueSalary);
-    } else {
-      setDueError("Worker not found");
-    }
-
-    setLoadingDue(false);
-  }, [selectedWorker, workers]);
-
+    refreshWorkerDue(selectedWorker);
+  }, [selectedWorker]);
 
   // Fetch recent activities
   useEffect(() => {
@@ -96,8 +106,7 @@ export default function SalaryPage() {
       .catch(() => setTodaysAttendance([]));
   }, [refresh]);
 
-
-  // ⚡ Handle salary payment
+  // Handle salary payment
   async function handlePay(e) {
     e.preventDefault();
     setMessage("");
@@ -108,10 +117,8 @@ export default function SalaryPage() {
     const worker = workers.find((w) => w._id === selectedWorker);
     if (!worker) return;
 
-    // ⚠️ Edge case: remaining due < daily wage
     const remainingDue = (duePayment || 0) - paymentAmount;
 
-    // check if today’s attendance is marked
     const hasAttendanceToday = todaysAttendance.some(
       (record) => record.workerId === selectedWorker
     );
@@ -122,13 +129,13 @@ export default function SalaryPage() {
       return;
     }
 
-
     await proceedPayment(paymentAmount);
   }
 
-  // ⚡ Payment function
+  // Execute salary payment
   async function proceedPayment(paymentAmount) {
     setMessage("");
+    setLoading(true);
     try {
       const res = await fetch("/api/salary/pay", {
         method: "POST",
@@ -137,16 +144,19 @@ export default function SalaryPage() {
         body: JSON.stringify({
           workerId: selectedWorker,
           amount: paymentAmount,
-          lockAttendance: true // 🔹 Lock attendance for that worker/day
+          lockAttendance: true
         }),
       });
       const data = await res.json();
+      setLoading(false);
       if (data.success) {
         setMessage(`✅ Paid ₹${paymentAmount} successfully`);
         setAmount("");
-        setSelectedWorker("");
-        setDuePayment(null);
-        setRefresh((prev) => !prev);
+
+        // 🔹 Refresh due payment for selected worker
+        await refreshWorkerDue(selectedWorker);
+
+        setRefresh(prev => !prev);
       } else {
         setMessage(`❌ ${data.error}`);
       }
@@ -206,9 +216,11 @@ export default function SalaryPage() {
 
           <button
             type="submit"
-            className="w-full bg-green-600 text-white p-2 rounded-lg hover:bg-green-700"
+            disabled={loading}
+            className="w-full bg-green-600 text-white p-2 rounded-lg transition 
+                       hover:bg-green-700 disabled:opacity-50 disabled:cursor-not-allowed"
           >
-            Pay Salary
+            {loading ? "Paying..." : "Pay Salary"}
           </button>
         </form>
 
@@ -270,29 +282,28 @@ export default function SalaryPage() {
 
       {/* ⚠️ Warning Modal */}
       {showWarning && (
-  <div className="fixed inset-0 flex items-center justify-center z-50">
-    <div className="bg-white p-6 rounded-lg shadow-xl max-w-sm text-center">
-      <p className="mb-4 text-black">
-        Worker’s remaining due will be less than a daily wage. Proceed and lock attendance for this day?
-      </p>
-      <div className="flex justify-around">
-        <button
-          className="bg-green-600 text-white px-4 py-2 rounded"
-          onClick={() => proceedPayment(pendingPaymentAmount)}
-        >
-          Yes
-        </button>
-        <button
-          className="bg-red-600 text-white px-4 py-2 rounded"
-          onClick={() => setShowWarning(false)}
-        >
-          No
-        </button>
-      </div>
-    </div>
-  </div>
-)}
-
+        <div className="fixed inset-0 flex items-center justify-center z-50">
+          <div className="bg-white p-6 rounded-lg shadow-xl max-w-sm text-center">
+            <p className="mb-4 text-black">
+              Worker’s remaining due will be less than a daily wage. Proceed and lock attendance for this day?
+            </p>
+            <div className="flex justify-around">
+              <button
+                className="bg-green-600 text-white px-4 py-2 rounded"
+                onClick={() => proceedPayment(pendingPaymentAmount)}
+              >
+                Yes
+              </button>
+              <button
+                className="bg-red-600 text-white px-4 py-2 rounded"
+                onClick={() => setShowWarning(false)}
+              >
+                No
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

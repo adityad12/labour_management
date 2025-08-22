@@ -67,7 +67,7 @@ export default function Navbar() {
 
   if (status === "loading") {
     return (
-      <header className="flex justify-between items-center px-6 py-4 shadow-md bg-white">
+      <header className="flex justify-between items-center px-6 py-4 shadow-md bg-white ">
         <div className="text-2xl font-bold text-blue-700">FarmEasy</div>
         <div className="text-black">Loading...</div>
       </header>
@@ -77,7 +77,7 @@ export default function Navbar() {
   return (
     <>
       {!session ? (
-        <header className="flex justify-between items-center px-6 py-4 shadow-md bg-white">
+        <header className="flex justify-between items-center px-6 py-4 shadow-md bg-white print:hidden">
           <Link href="/dashboard" className="text-2xl font-bold text-blue-700">
             FarmEasy
           </Link>
@@ -91,7 +91,7 @@ export default function Navbar() {
           </div>
         </header>
       ) : (
-        <header className="bg-white shadow-md px-6 py-4">
+        <header className="bg-white shadow-md px-6 py-4 print:hidden">
           <div className="flex justify-between items-center">
             {/* Brand */}
             <Link href="/dashboard" className="text-2xl font-bold text-blue-700">
@@ -180,7 +180,7 @@ export default function Navbar() {
 
           {/* Mobile Menu */}
           {isOpen && (
-            <nav className="md:hidden text-black mt-2 flex flex-col gap-3 bg-gray-100 p-4 rounded-lg">
+            <nav className="md:hidden text-black mt-2 flex flex-col gap-3 bg-gray-100 p-4 rounded-lg ">
               <span className="text-xl font-['Montserrat']">{session.user.name || session.user.email}</span>
               <NavLinks />
 

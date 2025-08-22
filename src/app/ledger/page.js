@@ -68,10 +68,22 @@ export default function LedgerPage() {
       .finally(() => setTransactionsLoading(false));
   }, [selectedWorker, transactionType, limit, startDate, endDate]);
 
+  const handlePrint = () => {
+    window.print();
+  };
+
+
   return (
     <div className="max-w-3xl mx-auto p-6">
-      <h1 className="text-2xl font-bold mb-6 text-black">Ledger</h1>
-
+      <div className="flex items-center justify-between mb-6">
+        <h1 className="text-2xl font-bold text-black">Ledger</h1>
+        <button
+          onClick={handlePrint}
+          className="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700"
+        >
+          Print
+        </button>
+      </div>
       {/* Filters */}
       <div className="flex flex-col gap-4 mb-6">
         {/* Row 1: Worker + Transaction type */}
