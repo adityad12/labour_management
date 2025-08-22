@@ -140,7 +140,7 @@ export default function LedgerPage() {
             </h2>
             <button
               onClick={() => setShowDetails((prev) => !prev)}
-              className="text-sm px-3 py-1 border rounded bg-gray-100 hover:bg-gray-200"
+              className="text-sm px-3 text-black py-1 border rounded bg-gray-100 hover:bg-gray-200"
             >
               {showDetails ? "Hide Details" : "Show Details"}
             </button>
