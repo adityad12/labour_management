@@ -83,7 +83,7 @@ export async function POST(req) {
       amount,
       type: "debit",
       date: new Date(),
-      note: "Salary paid",
+      note: "Salary paid to worker",
     });
 
     // Update dueSalary

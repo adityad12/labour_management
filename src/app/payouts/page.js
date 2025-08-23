@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { useSession } from "next-auth/react";
 import { useRouter } from "next/navigation";
+import { model } from "mongoose";
 
 export default function SalaryPage() {
   const [workers, setWorkers] = useState([]);
@@ -9,11 +10,13 @@ export default function SalaryPage() {
   const [amount, setAmount] = useState("");
   const [message, setMessage] = useState("");
   const [duePayment, setDuePayment] = useState(null);
+  const [dueBorrow, setDueBorrow] = useState(null);
   const [activities, setActivities] = useState([]);
   const [limit, setLimit] = useState(5);
   const [refresh, setRefresh] = useState(false);
   const [todaysAttendance, setTodaysAttendance] = useState([]);
   const [loading, setLoading] = useState(false);
+  const [mode, setMode] = useState("salary")
 
   const [loadingWorkers, setLoadingWorkers] = useState(true);
   const [workersError, setWorkersError] = useState("");
@@ -34,6 +37,15 @@ export default function SalaryPage() {
   useEffect(() => {
     if (status === "unauthenticated") router.push("/owner/login");
   }, [status, router]);
+
+useEffect(() => {
+  // reset when mode OR worker changes
+  setAmount("");
+}, [mode, selectedWorker]);
+  
+  const toggleMode = () => {
+    setMode((prev) => (prev === "salary" ? "repay" : "salary"));
+  };
 
   // Fetch all workers
   useEffect(() => {
@@ -58,6 +70,7 @@ export default function SalaryPage() {
       const data = await res.json();
       if (data.success) {
         setDuePayment(data.worker.dueSalary);
+        setDueBorrow(data.worker.borrowedAmount)
         setWorkers(prev =>
           prev.map(w => (w._id === workerId ? data.worker : w))
         );
@@ -167,12 +180,50 @@ export default function SalaryPage() {
     }
   }
 
+  const handleRepay = async (e) => {
+  e.preventDefault();
+  if (!selectedWorker) {
+    setWorkersError("Please select a worker");
+    return;
+  }
+
+  setLoading(true);
+  setDueError(null);
+  try {
+    const res = await fetch(`/api/salary/repay/${selectedWorker}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ amount: Number(amount) }),
+    });
+
+    const data = await res.json();
+
+    if (!res.ok) {
+      throw new Error(data.message || "Failed to repay");
+    }
+
+    // ✅ Update UI after repayment
+    setMessage(data.message);
+    setDuePayment(null); // force refresh
+    setAmount("");    
+    
+    await refreshWorkerDue(selectedWorker)
+    setRefresh(prev => !prev);
+  } catch (err) {
+    console.error("Repay error:", err);
+    setDueError(err.message || "Something went wrong");
+  } finally {
+    setLoading(false);
+  }
+};
+
+
   return (
     <div className="max-w-2xl mx-auto p-6">
       {/* Pay Salary */}
       <div className="p-6 bg-white shadow rounded-lg mb-8">
         <h1 className="text-xl font-bold mb-4 text-black">Pay Salary</h1>
-        <form onSubmit={handlePay} className="space-y-4">
+        <form onSubmit={mode === "repay" ? handleRepay : handlePay} className="space-y-4">
           {loadingWorkers ? (
             <p className="text-black">Loading workers...</p>
           ) : workersError ? (
@@ -203,29 +254,76 @@ export default function SalaryPage() {
             </div>
           ) : null}
 
-          <input
-            type="number"
-            placeholder="Amount"
-            value={amount}
-            onChange={(e) => setAmount(e.target.value)}
-            className="w-full border border-gray-400 p-2 rounded text-black"
-            required
-            min="1"
-            max={duePayment ?? undefined}
-          />
+          {mode === "repay" && (
+            loadingDue ? (
+              <p className="text-black">Checking Borrowed Amount...</p>
+            ) : dueError ? (
+              <p className="text-red-600">{dueError}</p>
+            ) : duePayment !== null ? (
+              <div className="w-full p-2 border border-gray-300 rounded bg-gray-100 text-black">
+                <span className="font-semibold">Due Amount: </span>₹{dueBorrow}
+              </div>
+            ) : null
+          )}
+
+          {mode === "repay" ? (
+            <div className="flex space-x-2">
+              <input
+                type="number"
+                placeholder="Amount"
+                value={amount}
+                onChange={(e) => setAmount(e.target.value)}
+                className="flex-1 border border-gray-400 p-2 rounded text-black"
+                required
+                min="1"
+                max={duePayment ?? undefined}
+              />
+              <button
+                type="button"
+                onClick={() => setAmount(duePayment ?? 0)}
+                className="px-3 py-2 bg-gray-200 text-black rounded hover:bg-gray-300"
+              >
+                100%
+              </button>
+            </div>
+          ) : (
+            <input
+              type="number"
+              placeholder="Amount"
+              value={amount}
+              onChange={(e) => setAmount(e.target.value)}
+              className="w-full border border-gray-400 p-2 rounded text-black"
+              required
+              min="1"
+              max={duePayment ?? undefined}
+            />
+          )}
 
           <button
             type="submit"
             disabled={loading}
-            className="w-full bg-green-600 text-white p-2 rounded-lg transition 
-                       hover:bg-green-700 disabled:opacity-50 disabled:cursor-not-allowed"
-          >
-            {loading ? "Paying..." : "Pay Salary"}
+            className={`w-full  text-white p-2 rounded-lg transition 
+                       disabled:opacity-50 disabled:cursor-not-allowed
+                       ${mode === "repay" ? "bg-blue-600 hover:bg-blue-700" : "bg-green-600 hover:bg-green-700"}`}
+          >{mode === "salary" ? loading ? "Paying..." : "Pay Salary" : loading ? "Repaying..." : "Repay Borrowed Money"}
+            
           </button>
         </form>
 
         {message && <p className="mt-4 text-center text-black">{message}</p>}
+
       </div>
+        <div className="flex justify-end mb-8">
+        <button
+          type="button"
+          onClick={toggleMode}
+          className={`w-1/3 text-white p-2 rounded-lg transition 
+            disabled:opacity-50 disabled:cursor-not-allowed
+            ${mode === "salary" ? "bg-blue-600 hover:bg-blue-700" : "bg-green-600 hover:bg-green-700"}`}
+        >
+          {mode === "salary" ? "Repay Borrowed Sum" : "Pay Salary"}
+        </button>
+    </div>
 
       {/* Recent Activity */}
       <div className="p-6 bg-white shadow rounded-lg">
@@ -265,7 +363,7 @@ export default function SalaryPage() {
                         return `${a.workerId.firstName} ${a.workerId.lastName} earned ₹${a.amount} (Attendance marked: ${displayStatus}) (Pending Payout)`;
                       })()
                     : a.type === "debit"
-                    ? `Paid ₹${a.amount} to ${a.workerId.firstName} ${a.workerId.lastName}`
+                    ? `Paid ₹${a.amount} to ${a.workerId.firstName} ${a.workerId.lastName} (${a.note})`
                     : `${a.workerId.firstName} ${a.workerId.lastName} earned ₹${a.amount} (${a.note})`}
                 </p>
                 <div className="text-sm text-gray-500">

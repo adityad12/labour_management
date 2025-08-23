@@ -305,7 +305,7 @@ export default function BorrowRepayForm() {
                         {name} repaid{" "}
                         <span className="font-semibold">
                           ₹{t.amount.toLocaleString("en-IN")}
-                        </span>
+                        </span> ({t.note})
                       </span>
                     )}
                   </div>

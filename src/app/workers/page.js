@@ -10,11 +10,10 @@ export default function Workers() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [actionMode, setActionMode] = useState("detail"); // "edit" | "delete" | "detail"
+  const [borrowedAmounts, setBorrowedAmounts] = useState({});
+  const [loadingWorker, setLoadingWorker] = useState(null); // worker being clicked
   const router = useRouter();
   const { data: session, status } = useSession();
-  const [borrowedAmounts, setBorrowedAmounts] = useState({});
-   // { workerId: amount }
-
 
   // Redirect if unauthenticated
   useEffect(() => {
@@ -40,21 +39,24 @@ export default function Workers() {
     }
   }, [status]);
 
-  // Fetch due salaries
-  {/*useEffect(() => {
-    async function fetchDueSalaries() {
+  // Fetch borrowed amounts
+  useEffect(() => {
+    async function fetchBorrowedAmounts() {
       try {
-        const res = await fetch("/api/workers/due-salary"); // You need this endpoint
+        const res = await fetch("/api/workers/borrow-transactions");
         const data = await res.json();
-        if (data.success) setDueSalaries(data.salaries); // { workerId: amount }
+        if (data.success) setBorrowedAmounts(data.borrowed);
       } catch (err) {
-        console.error("Failed to fetch due salaries:", err);
+        console.error("Failed to fetch borrowed amounts:", err);
       }
     }
-    if (workers.length) fetchDueSalaries();
-  }, [workers]);*/}
+    if (workers.length) fetchBorrowedAmounts();
+  }, [workers]);
 
-  const handleEditWorker = (id) => router.push(`/workers/edit/${id}`);
+  const handleEditWorker = (id) => {
+    setLoadingWorker(id);
+    router.push(`/workers/edit/${id}`);
+  };
 
   const handleDeleteWorker = async (id) => {
     if (!confirm("Are you sure you want to delete this worker?")) return;
@@ -73,20 +75,6 @@ export default function Workers() {
       alert("Something went wrong: " + err.message);
     }
   };
-
-  useEffect(() => {
-  async function fetchBorrowedAmounts() {
-    try {
-      const res = await fetch("/api/workers/borrow-transactions"); // You need this endpoint
-      const data = await res.json();
-      if (data.success) setBorrowedAmounts(data.borrowed); // { workerId: amount }
-    } catch (err) {
-      console.error("Failed to fetch borrowed amounts:", err);
-    }
-  }
-  if (workers.length) fetchBorrowedAmounts();
-  }, [workers]);
-
 
   if (status === "loading" || loading) return <p className="text-black">Loading workers...</p>;
   if (error) return <p className="text-black">Error: {error}</p>;
@@ -149,11 +137,16 @@ export default function Workers() {
             {workers.map((worker) => (
               <li
                 key={worker._id}
-                className="bg-white p-4 border border-black rounded shadow text-black flex flex-col justify-between h-32 relative cursor-pointer hover:bg-gray-100"
+                className={`bg-white p-4 border border-black rounded shadow text-black flex flex-col justify-between h-32 relative cursor-pointer hover:bg-gray-100 ${
+                  loadingWorker === worker._id ? "opacity-70 pointer-events-none" : ""
+                }`}
                 onClick={() => {
                   if (actionMode === "edit") handleEditWorker(worker._id);
                   else if (actionMode === "delete") handleDeleteWorker(worker._id);
-                  else router.push(`/workers/${worker._id}`);
+                  else {
+                    setLoadingWorker(worker._id);
+                    router.push(`/workers/${worker._id}`);
+                  }
                 }}
               >
                 <div>
@@ -169,8 +162,14 @@ export default function Workers() {
                   <div className="text-l text-black">
                     Borrowed: ₹{borrowedAmounts[worker._id] ?? 0}
                   </div>
-                  
                 </div>
+
+                {/* Loading Spinner Overlay */}
+                {loadingWorker === worker._id && (
+                  <div className="absolute inset-0 flex items-center justify-center bg-white/70 rounded">
+                    <div className="w-6 h-6 border-2 border-blue-600 border-t-transparent rounded-full animate-spin"></div>
+                  </div>
+                )}
 
                 {/* Show action icon on top-right only if global actionMode is active */}
                 {actionMode !== "detail" && (

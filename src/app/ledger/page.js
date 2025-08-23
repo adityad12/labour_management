@@ -171,11 +171,11 @@ export default function LedgerPage() {
               <p className="text-black">
                 {t.category === "borrow"
                   ? t.type === "credit"
-                    ? `${t.workerId?.firstName || "Worker"} ${t.workerId?.lastName || ""} repaid ₹${t.amount}`
+                    ? `${t.workerId?.firstName || "Worker"} ${t.workerId?.lastName || ""} repaid ₹${t.amount} (${t.note})`
                     : `${t.workerId?.firstName || "Worker"} ${t.workerId?.lastName || ""} borrowed ₹${t.amount} (${t.note || ""})`
                   : t.type === "credit"
                   ? `${t.workerId?.firstName || "Worker"} ${t.workerId?.lastName || ""} earned ₹${t.amount} (${t.note || "Salary"}) (Pending Payout)`
-                  : `Salary paid ₹${t.amount} to ${t.workerId?.firstName || "Worker"} ${t.workerId?.lastName || ""}`}
+                  : `Salary paid ₹${t.amount} to ${t.workerId?.firstName || "Worker"} ${t.workerId?.lastName || ""} (${t.note})`}
               </p>
               <div className="text-sm text-gray-500">
                 {new Date(t.date).toLocaleString("en-IN", {

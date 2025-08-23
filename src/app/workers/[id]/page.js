@@ -214,9 +214,9 @@ export default function WorkerPage() {
               <li key={a._id} className="p-2 border rounded bg-gray-50">
                 <p className="text-black">
                   {a.type === "borrow" ? <>Borrowed ₹{a.amount} for {a.note}</> :
-                  a.type === "repay" ? <>Repaid ₹{a.amount}</> :
+                  a.type === "repay" ? <>Repaid Loan ₹{a.amount} ({a.note})</> :
                   a.type === "credit" ? <>Worker earned (Pending Payout) ({a.note}) ₹{a.amount}</> :
-                  a.type === "debit" ? <>Salary paid ₹{a.amount}</> :
+                  a.type === "debit" ? <>Salary paid ₹{a.amount} ({a.note})</> :
                   <>₹{a.amount}</>}
                 </p>
                 <div className="text-sm text-gray-500">{new Date(a.date).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}</div>
