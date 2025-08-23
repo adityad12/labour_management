@@ -187,6 +187,17 @@ useEffect(() => {
     return;
   }
 
+  if (!amount || Number(amount) <= 0) {
+    setDueError("Please enter a valid amount");
+    return;
+  }
+
+  // ✅ Check: Cannot repay more than borrowed
+  if (Number(amount) > (dueBorrow ?? 0)) {
+    setMessage("Amount cannot exceed Borrowed Amount");
+    return;
+  }
+
   setLoading(true);
   setDueError(null);
   try {
@@ -216,6 +227,7 @@ useEffect(() => {
     setLoading(false);
   }
 };
+
 
 
   return (
@@ -261,7 +273,7 @@ useEffect(() => {
               <p className="text-red-600">{dueError}</p>
             ) : duePayment !== null ? (
               <div className="w-full p-2 border border-gray-300 rounded bg-gray-100 text-black">
-                <span className="font-semibold">Due Amount: </span>₹{dueBorrow}
+                <span className="font-semibold">Due Loan: </span>₹{dueBorrow}
               </div>
             ) : null
           )}
@@ -321,7 +333,7 @@ useEffect(() => {
             disabled:opacity-50 disabled:cursor-not-allowed
             ${mode === "salary" ? "bg-blue-600 hover:bg-blue-700" : "bg-green-600 hover:bg-green-700"}`}
         >
-          {mode === "salary" ? "Repay Borrowed Sum" : "Pay Salary"}
+          {mode === "salary" ? "Repay" : "Pay Salary"}
         </button>
     </div>
 
