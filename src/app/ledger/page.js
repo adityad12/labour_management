@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState, useMemo } from "react";
+import { useEffect, useState } from "react";
 import { useSession } from "next-auth/react";
 import { useRouter } from "next/navigation";
 
@@ -83,32 +83,6 @@ export default function LedgerPage() {
     window.print();
   };
 
-  // 🔹 Calculate oldBalance and newBalance for each transaction
-  const transactionsWithBalance = useMemo(() => {
-    let runningBorrow = 0;
-    // Sort by date ascending to calculate correctly
-    const sorted = [...transactions].sort(
-      (a, b) => new Date(a.date) - new Date(b.date)
-    );
-
-    return sorted.map((t) => {
-      const oldBalance = runningBorrow;
-
-      if (t.category === "borrow") {
-        if (t.type === "credit") {
-          // repayment
-          runningBorrow -= t.amount;
-        } else {
-          // borrowed
-          runningBorrow += t.amount;
-        }
-      }
-      const newBalance = runningBorrow;
-
-      return { ...t, oldBalance, newBalance };
-    });
-  }, [transactions]);
-
   return (
     <div className="max-w-3xl mx-auto p-6">
       <div className="flex items-center justify-between mb-6">
@@ -121,10 +95,104 @@ export default function LedgerPage() {
         </button>
       </div>
 
-      {/* Filters */}
-      {/* (same filters as before) */}
+      {/* 🔹 Filters */}
+      <div className="mb-6 space-y-4">
+        {/* First Row: Worker and Transaction Type */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {/* Worker Filter */}
+          <div>
+            <label className="block text-sm font-medium text-black mb-1">
+              Worker
+            </label>
 
-      {/* Transactions */}
+            {workersLoading ? (
+              <p className="text-gray-500 text-sm">Loading workers...</p>
+            ) : workersError ? (
+              <p className="text-red-500 text-sm">{workersError}</p>
+            ) : (
+              <select
+                value={selectedWorker}
+                onChange={(e) => setSelectedWorker(e.target.value)}
+                className="w-full border text-black px-3 py-2 rounded"
+              >
+                <option value="all">All</option>
+                {workers.map((w) => (
+                  <option key={w._id} value={w._id}>
+                    {w.firstName} {w.lastName}
+                  </option>
+                ))}
+              </select>
+            )}
+          </div>
+
+          {/* Transaction Type Filter */}
+          <div>
+            <label className="block text-sm font-medium text-black mb-1">
+              Transaction Type
+            </label>
+            <select
+              value={transactionType}
+              onChange={(e) => setTransactionType(e.target.value)}
+              className="w-full border px-3 text-black py-2 rounded"
+            >
+              <option value="both">Both</option>
+              <option value="borrow">Borrow</option>
+              <option value="salary">Salary</option>
+            </select>
+          </div>
+        </div>
+
+        {/* Second Row: Show Filter */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {/* Limit Filter */}
+          <div>
+            <label className="block text-sm font-medium text-black mb-1">
+              Show
+            </label>
+            <select
+              value={limit}
+              onChange={(e) => setLimit(e.target.value)}
+              className="w-full border px-3 py-2 rounded text-black"
+            >
+              <option value={10}>10</option>
+              <option value={20}>20</option>
+              <option value={50}>50</option>
+              <option value="all">All</option>
+            </select>
+          </div>
+
+          {/* Date Filters - Both on same line */}
+          <div className="flex gap-6 sm:gap-8">
+            {/* Start Date Filter */}
+            <div className="w-1/4">
+              <label className="block text-sm font-medium text-black mb-1">
+                Start Date
+              </label>
+              <input
+                type="date"
+                value={startDate}
+                onChange={(e) => setStartDate(e.target.value)}
+                className="w-full border px-3 py-2 text-gray-500 rounded"
+              />
+            </div>
+
+            {/* End Date Filter */}
+            <div className="w-1/4 ml-2 ml-8 sm:ml-0">
+              <label className="block text-sm font-medium text-black mb-1">
+                End Date
+              </label>
+              <input
+                type="date"
+                value={endDate}
+                onChange={(e) => setEndDate(e.target.value)}
+                className="w-full border px-3 py-2 text-gray-500 rounded"
+              />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* 🔹 Transactions */}
       {transactionsLoading ? (
         <p className="text-center text-black">Loading transactions...</p>
       ) : transactionsError ? (
@@ -147,12 +215,12 @@ export default function LedgerPage() {
           </div>
 
           <ul className="divide-y">
-            {transactionsWithBalance
-              .sort((a, b) => new Date(b.date) - new Date(a.date)) // back to newest first
+            {transactions
+              .sort((a, b) => new Date(b.date) - new Date(a.date)) // newest first
               .map((t) => (
                 <li
                   key={t._id}
-                  className="p-4 flex justify-between items-center gap-6"
+                  className="p-4 flex flex-col sm:flex-row sm:justify-between sm:items-center gap-2 sm:gap-6"
                 >
                   {/* Left side: main message */}
                   <div>
@@ -181,16 +249,43 @@ export default function LedgerPage() {
                         timeStyle: "short",
                       })}
                     </div>
-                  </div>
 
-                  {/* Right side: details (only when expanded & borrow type) */}
-                  {showDetails && t.category === "borrow" && (
-                    <div className="text-sm text-gray-700 text-right">
-                      <p>Old Borrowed: ₹{t.oldBalance}</p>
-                      <p>
-                        Change: {t.type === "credit" ? "-" : "+"}₹{t.amount}
-                      </p>
-                      <p>New Borrowed: ₹{t.newBalance}</p>
+                    {/* On mobile, show details below */}
+                    {showDetails && (
+                      <div className="block sm:hidden mt-1 text-sm text-gray-700">
+                        {t.category === "borrow" ? (
+                          <div className="flex justify-between">
+                            <p className="text-red-500">Old: ₹{t.oldAmount}</p>
+                            <p className="text-green-500">New: ₹{t.newAmount}</p>
+                          </div>
+                        ) : (
+                          <div className="flex justify-between">
+                            <p className="text-blue-500">Old : ₹{t.oldBalance}</p>
+                            <p className="text-purple-500">New : ₹{t.newBalance}</p>
+                          </div>
+                        )}
+                      </div>
+                    )}
+                    </div>
+
+                  {/* On desktop, show details on right */}
+                  {showDetails && (
+                    <div className="hidden sm:block text-sm text-gray-700 text-right">
+                      {t.category === "borrow" ? (
+                        <>
+                          <p className="text-red-500">Old: ₹{t.oldAmount}</p>
+                          <p className="text-green-500">New: ₹{t.newAmount}</p>
+                        </>
+                      ) : (
+                        <>
+                          <p className="text-blue-500">
+                            Old : ₹{t.oldBalance}
+                          </p>
+                          <p className="text-purple-500">
+                            New : ₹{t.newBalance}
+                          </p>
+                        </>
+                      )}
                     </div>
                   )}
                 </li>

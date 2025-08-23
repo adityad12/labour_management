@@ -41,20 +41,7 @@ export async function POST(req) {
       );
     }
 
-    // Get worker balance
-    const credits = await SalaryTransaction.aggregate([
-      { $match: { workerId: worker._id, type: "credit" } },
-      { $group: { _id: null, total: { $sum: "$amount" } } },
-    ]);
-
-    const debits = await SalaryTransaction.aggregate([
-      { $match: { workerId: worker._id, type: "debit" } },
-      { $group: { _id: null, total: { $sum: "$amount" } } },
-    ]);
-
-    const totalCredits = credits[0]?.total || 0;
-    const totalDebits = debits[0]?.total || 0;
-    const balance = totalCredits - totalDebits;
+    const balance = worker.dueSalary;
 
     if (amount > balance) {
       return NextResponse.json(
@@ -84,6 +71,8 @@ export async function POST(req) {
       type: "debit",
       date: new Date(),
       note: "Salary paid",
+      oldBalance: Number(worker.dueSalary),
+      newBalance: Number(worker.dueSalary)-Number(amount),
     });
 
     // Update dueSalary

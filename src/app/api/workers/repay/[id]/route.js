@@ -40,6 +40,8 @@ export async function POST(req, { params }) {
       type: "repay",              // mark as repayment
       amount: Number(amount),
       note: "Repaid to owner",
+      oldAmount: Number(worker.borrowedAmount)+Number(amount),
+      newAmount: Number(worker.borrowedAmount),
       date: new Date(),
     });
 

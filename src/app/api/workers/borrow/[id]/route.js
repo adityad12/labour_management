@@ -35,7 +35,9 @@ export async function POST(req, { params }) {
     workerId: id,
     type: "borrow",
     amount: Number(amount),
-    note: reason ? reason : "Borrowed from owner", // use reason if provided
+    note: reason ? reason : "Borrowed from owner",
+    oldAmount: Number(worker.borrowedAmount)-Number(amount),
+    newAmount: Number(worker.borrowedAmount)
   });
 
     return Response.json({
