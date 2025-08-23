@@ -12,10 +12,12 @@ export default function Navbar() {
   const [showConfirm, setShowConfirm] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
+  const [loading, setLoading] = useState(false);
+
   const { data: session, status } = useSession();
   const pathname = usePathname();
-  const dropdownRef = useRef(null);
   const router = useRouter();
+  const dropdownRef = useRef(null);
 
   const handleLogout = async () => {
     setShowConfirm(false);
@@ -25,6 +27,7 @@ export default function Navbar() {
   useEffect(() => {
     setIsOpen(false);
     setDropdownOpen(false);
+    setLoading(false); // stop spinner after navigation
   }, [pathname]);
 
   // Close dropdown when clicking outside
@@ -39,9 +42,11 @@ export default function Navbar() {
   }, []);
 
   const handleDeleteAccount = async () => {
-
     try {
-      const res = await fetch("/api/owner/delete", { method: "DELETE", credentials: "include" });
+      const res = await fetch("/api/owner/delete", {
+        method: "DELETE",
+        credentials: "include",
+      });
       const data = await res.json();
       if (data.success) {
         alert("Account deleted successfully");
@@ -55,19 +60,29 @@ export default function Navbar() {
     }
   };
 
-  const handleChangePassword = async () => {
+  const handleChangePassword = () => {
     router.push("/owner/change-password");
     setDropdownOpen(false);
   };
 
-  const handleEditDetails = async () => {
+  const handleEditDetails = () => {
     router.push("/owner/edit-details");
     setDropdownOpen(false);
   };
 
+  // ✅ Spinner-safe navigation handler
+  const handleNavClick = (href) => {
+    if (pathname === href) {
+      setLoading(false); // prevent endless spinner
+      return;
+    }
+    setLoading(true);
+    router.push(href);
+  };
+
   if (status === "loading") {
     return (
-      <header className="flex justify-between items-center px-6 py-4 shadow-md bg-white ">
+      <header className="flex justify-between items-center px-6 py-4 shadow-md bg-white">
         <div className="text-2xl font-bold text-blue-700">FarmEasy</div>
         <div className="text-black">Loading...</div>
       </header>
@@ -76,6 +91,7 @@ export default function Navbar() {
 
   return (
     <>
+      {/* Navbar */}
       {!session ? (
         <header className="flex justify-between items-center px-6 py-4 shadow-md bg-white print:hidden">
           <Link href="/dashboard" className="text-2xl font-bold text-blue-700">
@@ -91,7 +107,7 @@ export default function Navbar() {
           </div>
         </header>
       ) : (
-        <header className="bg-white shadow-md px-6 py-4 print:hidden">
+        <header className="bg-white shadow-md px-6 py-4 print:hidden relative">
           <div className="flex justify-between items-center">
             {/* Brand */}
             <Link href="/dashboard" className="text-2xl font-bold text-blue-700">
@@ -101,7 +117,7 @@ export default function Navbar() {
             {/* Desktop Menu */}
             <div className="hidden md:flex items-center justify-between w-full ml-6">
               <div className="flex items-center gap-6">
-                <NavLinks />
+                <NavLinks onNavClick={handleNavClick} />
               </div>
               <div className="relative flex items-center gap-3">
                 {/* Username Dropdown */}
@@ -117,7 +133,12 @@ export default function Navbar() {
                       stroke="currentColor"
                       viewBox="0 0 24 24"
                     >
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+                      <path
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        strokeWidth={2}
+                        d="M19 9l-7 7-7-7"
+                      />
                     </svg>
                   </button>
 
@@ -148,12 +169,11 @@ export default function Navbar() {
                       >
                         Delete Account
                       </button>
-
                     </div>
                   )}
                 </div>
 
-                {/* Always visible Logout button */}
+                {/* Logout */}
                 <button
                   onClick={() => setShowConfirm(true)}
                   className="px-3 py-2 bg-red-600 text-white rounded hover:bg-red-700 transition"
@@ -168,11 +188,26 @@ export default function Navbar() {
               className="md:hidden text-blue-700 focus:outline-none ml-4"
               onClick={() => setIsOpen(!isOpen)}
             >
-              <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <svg
+                className="w-6 h-6"
+                fill="none"
+                stroke="currentColor"
+                viewBox="0 0 24 24"
+              >
                 {isOpen ? (
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={2}
+                    d="M6 18L18 6M6 6l12 12"
+                  />
                 ) : (
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={2}
+                    d="M4 6h16M4 12h16M4 18h16"
+                  />
                 )}
               </svg>
             </button>
@@ -180,15 +215,20 @@ export default function Navbar() {
 
           {/* Mobile Menu */}
           {isOpen && (
-            <nav className="md:hidden text-black mt-2 flex flex-col gap-3 bg-gray-100 p-4 rounded-lg ">
-              <span className="text-xl font-['Montserrat']">{session.user.name || session.user.email}</span>
-              <NavLinks />
+            <nav className="md:hidden text-black mt-2 flex flex-col gap-3 bg-gray-100 p-4 rounded-lg">
+              <span className="text-xl font-['Montserrat']">
+                {session.user.name || session.user.email}
+              </span>
 
-              {/* More Settings Dropdown */}
-              <div className="flex flex-col">
+              <div className="flex flex-col gap-2">
+                <NavLinks onNavClick={handleNavClick} mobile closeMenu={() => setIsOpen(false)} />
+              </div>
+
+              {/* More Settings */}
+              <div className="flex flex-col mt-2">
                 <button
                   onClick={() => setShowSettings(!showSettings)}
-                  className="flex justify-between items-center text-lg  text-black hover:text-blue-700"
+                  className="flex justify-between items-center text-lg text-black hover:text-blue-700"
                 >
                   More Settings
                   <span className="ml-2">{showSettings ? "▲" : "▼"}</span>
@@ -202,7 +242,11 @@ export default function Navbar() {
                     >
                       Edit Account Details
                     </button>
-                    <Link href="/archive" className="text-black hover:text-blue-700">
+                    <Link
+                      href="/archive"
+                      className="text-black hover:text-blue-700"
+                      onClick={() => setDropdownOpen(false)}
+                    >
                       Archive
                     </Link>
                     <button
@@ -211,7 +255,6 @@ export default function Navbar() {
                     >
                       Change Password
                     </button>
-
                     <button
                       onClick={() => setShowDeleteConfirm(true)}
                       className="text-red-600 text-left"
@@ -221,21 +264,28 @@ export default function Navbar() {
                   </div>
                 )}
               </div>
+
               <button
                 onClick={() => setShowConfirm(true)}
-                className="px-3 py-1 bg-red-600 text-white rounded hover:bg-red-700 transition"
+                className="px-3 py-1 bg-red-600 text-white rounded hover:bg-red-700 transition mt-3"
               >
                 Logout
               </button>
             </nav>
           )}
-
         </header>
+      )}
+
+      {/* ✅ Fullscreen Spinner Overlay */}
+      {loading && (
+        <div className="fixed inset-0 flex items-center justify-center bg-white/80 z-[9999]">
+          <div className="w-12 h-12 border-4 border-blue-600 border-t-transparent rounded-full animate-spin"></div>
+        </div>
       )}
 
       {/* Confirmation Modal */}
       {showConfirm && (
-        <div className="fixed inset-0 flex items-center justify-center bg-black/40 z-50">
+        <div className="fixed inset-0 flex items-center justify-center bg-black/40 z-[9999]">
           <div className="bg-white p-6 rounded shadow-lg max-w-sm text-center">
             <p className="mb-4 text-black">Are you sure you want to log out?</p>
             <div className="flex justify-around">
@@ -255,13 +305,17 @@ export default function Navbar() {
           </div>
         </div>
       )}
+
       {showDeleteConfirm && (
-        <div className="fixed inset-0 flex items-center justify-center bg-black/40 z-50">
+        <div className="fixed inset-0 flex items-center justify-center bg-black/40 z-[9999]">
           <div className="bg-white p-6 rounded shadow-lg max-w-sm text-center">
             <p className="mb-4 text-black">
               Are you sure you want to delete your account? <br />
-              <span className="font-semibold">{session?.user?.email}</span> <br />
-              <span className="text-red-600 font-semibold">This action is irreversible.</span>
+              <span className="font-semibold">{session?.user?.email}</span>{" "}
+              <br />
+              <span className="text-red-600 font-semibold">
+                This action is irreversible.
+              </span>
             </p>
             <div className="flex justify-around">
               <button
@@ -280,7 +334,6 @@ export default function Navbar() {
           </div>
         </div>
       )}
-
     </>
   );
 }

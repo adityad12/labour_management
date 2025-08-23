@@ -118,6 +118,8 @@ export async function PUT(req) {
         type: "credit",
         amount: newCredit,
         note: `Attendance marked: ${newStatus}`,
+        oldBalance: Number(worker.dueSalary)-Number(newCredit),
+        newBalance: Number(worker.dueSalary)
       });
     }
 

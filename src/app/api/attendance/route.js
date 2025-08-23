@@ -63,6 +63,8 @@ export async function POST(req) {
         type: "credit",
         amount: creditAmount,
         note: `Attendance marked: ${status}`,
+        oldBalance: Number(worker.dueSalary),
+        newBalance: Number(worker.dueSalary) + Number(creditAmount)
       });
 
        worker.dueSalary += creditAmount;

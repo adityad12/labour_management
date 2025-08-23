@@ -325,17 +325,20 @@ useEffect(() => {
         {message && <p className="mt-4 text-center text-black">{message}</p>}
 
       </div>
-        <div className="flex justify-end mb-8">
-        <button
-          type="button"
-          onClick={toggleMode}
-          className={`w-1/3 text-white p-2 rounded-lg transition 
-            disabled:opacity-50 disabled:cursor-not-allowed
-            ${mode === "salary" ? "bg-blue-600 hover:bg-blue-700" : "bg-green-600 hover:bg-green-700"}`}
-        >
-          {mode === "salary" ? "Repay" : "Pay Salary"}
-        </button>
-    </div>
+        <div className="w-full flex justify-end mb-8">
+  <button
+    type="button"
+    onClick={toggleMode}
+    className={`text-white px-4 py-2 rounded-lg transition 
+      disabled:opacity-50 disabled:cursor-not-allowed
+      ${mode === "salary" ? "bg-blue-600 hover:bg-blue-700" : "bg-green-600 hover:bg-green-700"}`}
+  >
+    {mode === "salary" ? "Repay" : "Pay Salary"}
+  </button>
+</div>
+
+
+
 
       {/* Recent Activity */}
       <div className="p-6 bg-white shadow rounded-lg">

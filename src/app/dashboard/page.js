@@ -180,17 +180,17 @@ export default function Dashboard() {
           <StatCard
             title="Pending Payouts"
             value={`₹${totalDue.toLocaleString()}`}
-            color="bg-yellow-100 text-yellow-800"
+            color={totalDue === 0 ? "bg-green-100 text-green-800" : "bg-yellow-100 text-yellow-800"}
           />
           <StatCard
             title="Borrowed Money"
             value={`₹${totalBorrowed.toLocaleString()}`}
-            color="bg-red-100 text-red-800"
+            color={totalBorrowed === 0 ? "bg-green-100 text-green-800" :"bg-red-100 text-red-800"}
           />
             <StatCard
             title="Balance Money"
             value={`₹${Math.max(0, (totalBorrowed - totalDue)).toLocaleString()}`}
-            color="bg-red-100 text-red-800"
+            color={Math.max(0, (totalBorrowed - totalDue))===0 ? "bg-green-100 text-green-800" :"bg-red-100 text-red-800"}
           />
         </div>
 

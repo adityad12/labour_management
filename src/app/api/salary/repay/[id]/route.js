@@ -44,6 +44,8 @@ export async function POST(req, { params }) {
     type: "debit", // ✅ instead of "deduction"
     amount: Number(amount),
     note:"Repayment salary deduction",
+    oldBalance: Number(worker.dueSalary)+Number(amount),
+    newBalance: Number(worker.dueSalary),
     date: new Date(),
     });
 
@@ -58,6 +60,8 @@ export async function POST(req, { params }) {
       type: "repay",
       amount: Number(amount),
       note: "Repaid from salary",
+      oldAmount: Number(worker.borrowedAmount)+Number(amount),
+      newAmount: Number(worker.borrowedAmount),
       date: new Date(),
     });
 

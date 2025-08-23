@@ -7,6 +7,8 @@ const SalaryTransactionSchema = new mongoose.Schema(
     type: { type: String, enum: ["credit", "debit"], required: true },
     amount: { type: Number, required: true },
     note: String,
+    oldBalance: { type: Number, required: true }, 
+    newBalance: { type: Number, required: true },
     date: { type: Date, default: Date.now },
   },
   { timestamps: true }

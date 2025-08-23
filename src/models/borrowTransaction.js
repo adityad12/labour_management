@@ -7,6 +7,8 @@ const BorrowTransactionSchema = new mongoose.Schema(
     type: { type: String, enum: ["borrow", "repay"], required: true },
     amount: { type: Number, required: true },
     note: String,
+    oldAmount: { type: Number, required: true },  // balance before transaction
+    newAmount: { type: Number, required: true },
     date: { type: Date, default: Date.now },
   },
   { timestamps: true }
