@@ -104,7 +104,7 @@ export default function WorkerPage() {
       end = new Date(today.getFullYear(), today.getMonth() + 1, 0);
     }
 
-    let score = 0, total = 0;w
+    let score = 0, total = 0;
     for (let d = new Date(start); d <= end; d.setDate(d.getDate() + 1)) {
       const record = worker.attendance.find((a) => isSameDay(new Date(a.date), d));
       if (!record) continue;
