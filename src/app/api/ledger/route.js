@@ -5,6 +5,7 @@ import { authOptions } from "@/lib/auth"; // adjust if path is different
 import dbConnect from "@/lib/dbConnect";
 import SalaryTransaction from "@/models/salaryTransaction";
 import BorrowTransaction from "@/models/borrowTransaction";
+import Worker from "@/models/worker";
 
 export async function GET(request) {
   await dbConnect();

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getToken } from "next-auth/jwt";
 import dbConnect from "@/lib/dbConnect";
 import SalaryTransaction from "@/models/salaryTransaction";
+import Worker from "@/models/worker"
 
 const secret = process.env.NEXTAUTH_SECRET;
 

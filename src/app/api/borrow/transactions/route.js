@@ -1,6 +1,7 @@
 import { getToken } from "next-auth/jwt";
 import dbConnect from "@/lib/dbConnect";
 import BorrowTransaction from "@/models/borrowTransaction"; // uses model name "BorrowTransaction"
+import Worker from "@/models/worker";
 
 const secret = process.env.NEXTAUTH_SECRET;
 
