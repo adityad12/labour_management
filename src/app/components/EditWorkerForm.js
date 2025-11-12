@@ -5,28 +5,45 @@ import { useRouter } from "next/navigation";
 export default function EditWorkerForm({ worker }) {
   const [firstName, setFirstName] = useState(worker.firstName);
   const [lastName, setLastName] = useState(worker.lastName);
-  const [phone, setPhone] = useState(worker.phone);
+  const [phone, setPhone] = useState(worker.phone || ""); // allow empty
   const [wageType, setWageType] = useState(worker.wageType || "daily");
   const [wageAmount, setWageAmount] = useState(worker.wageAmount || "");
-  const router = useRouter();
   const [loading, setLoading] = useState(false);
+  const router = useRouter();
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    setLoading(true);
 
-    setLoading(true)
+    const trimmedPhone = phone.trim();
+
+    // Optional phone validation — only validate if entered
+    if (trimmedPhone && !/^[6-9]\d{9}$/.test(trimmedPhone)) {
+      alert("Please enter a valid 10-digit Indian mobile number");
+      setLoading(false);
+      return;
+    }
 
     const res = await fetch(`/api/workers/${worker._id}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ firstName, lastName, phone, wageType, wageAmount }),
+      body: JSON.stringify({
+        firstName,
+        lastName,
+        phone: trimmedPhone || null, // send null if left blank
+        wageType,
+        wageAmount: Number(wageAmount),
+      }),
     });
 
-    setLoading(false)
+    setLoading(false);
 
     if (res.ok) {
       router.push("/workers");
       router.refresh();
+    } else {
+      const err = await res.json();
+      alert(err.error || "Failed to update worker");
     }
   };
 
@@ -65,18 +82,18 @@ export default function EditWorkerForm({ worker }) {
           />
         </div>
 
-        {/* Phone */}
+        {/* Phone (optional) */}
         <div className="mb-4">
           <label className="block text-sm font-medium text-black mb-1">
-            Phone Number
+            Phone Number <span className="text-gray-500">(optional)</span>
           </label>
           <input
             className="w-full border border-gray-300 px-4 py-2 rounded text-black"
             value={phone}
             onChange={(e) => setPhone(e.target.value)}
             type="tel"
-            required
             autoComplete="on"
+            placeholder="Enter 10-digit phone or leave blank"
           />
         </div>
 
@@ -95,15 +112,6 @@ export default function EditWorkerForm({ worker }) {
             >
               Daily
             </button>
-            {/*<button
-              type="button"
-              className={`flex-1 py-3 px-4 rounded-lg shadow text-white ${
-                wageType === "monthly" ? "bg-blue-600" : "bg-gray-400"
-              } hover:bg-blue-700`}
-              onClick={() => setWageType("monthly")}
-            >
-              Monthly
-            </button>*/}
           </div>
         </div>
 

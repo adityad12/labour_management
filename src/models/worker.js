@@ -14,13 +14,16 @@ const WorkerSchema = new mongoose.Schema({
 
   phone: {
     type: String,
-    required: true,
+    required: false,
+    unique: true, // prevent duplicates if provided
+    sparse: true, // allow multiple null/undefined values
     validate: {
       validator: function (v) {
-        // Allows optional +country code, 10–15 digits
-        return /^\+?[1-9]\d{9,14}$/.test(v);
+        // Allow empty/null OR valid number (+country optional, 10–15 digits)
+        return !v || /^\+?[1-9]\d{9,14}$/.test(v);
       },
-      message: (props) => `${props.value} is not a valid phone number!`,
+      message: (props) =>
+        `${props.value} is not a valid phone number!`,
     },
   },
 

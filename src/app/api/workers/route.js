@@ -62,7 +62,7 @@ export async function POST(req) {
     const { firstName, lastName, phone, wageType, wageAmount, borrowedAmount } =
       await req.json();
 
-    if (!firstName || !lastName || !phone || !wageType || !wageAmount) {
+    if (!firstName || !lastName || !wageType || !wageAmount) {
       return NextResponse.json(
         { success: false, error: "All fields are required" },
         { status: 400 }

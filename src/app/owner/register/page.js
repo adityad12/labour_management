@@ -113,11 +113,13 @@ export default function RegisterPage() {
         </div>
 
         <div className="mb-4">
-          <label className="block text-sm font-medium text-black mb-1">Organisation Name</label>
+          <label className="block text-sm font-medium text-black mb-1">Organisation Name
+            <span className="text-gray-500 text-sm">(optional)</span>
+          </label>
           <input
             className="w-full border border-gray-300 px-4 py-2 rounded text-black"
             value={organisation} onChange={(e) => setOrganisation(e.target.value)}
-            required autoComplete="on"
+            autoComplete="on"
           />
         </div>
 

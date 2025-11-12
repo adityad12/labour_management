@@ -8,23 +8,34 @@ const secret = process.env.NEXTAUTH_SECRET;
 
 export async function PUT(req) {
   try {
+    // ✅ Verify token
     const token = await getToken({ req, secret });
-    if (!token) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    if (!token)
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
+    // ✅ Connect to database
     await dbConnect();
-    const user = await User.findById(token.id);
-    if (!user) return NextResponse.json({ error: "User not found" }, { status: 404 });
 
+    // ✅ Find user by token ID
+    const user = await User.findById(token.id);
+    if (!user)
+      return NextResponse.json({ error: "User not found" }, { status: 404 });
+
+    // ✅ Parse incoming data
     const body = await req.json();
     const { firstName, lastName, organisation, phone, password } = body;
 
-    // update allowed fields
-    if (firstName) user.firstName = firstName;
-    if (lastName) user.lastName = lastName;
-    if (organisation) user.organisation = organisation;
-    if (phone) user.phone = phone;
+    // ✅ Update allowed fields
+    if (firstName) user.firstName = firstName.trim();
+    if (lastName) user.lastName = lastName.trim();
+    if (phone) user.phone = phone.trim();
 
-    // password: only allow if not set yet
+    // ✅ Make organisation optional (can be cleared)
+    if (organisation !== undefined) {
+      user.organisation = organisation?.trim() || null;
+    }
+
+    // ✅ Handle password only if not set yet
     if (!user.password || user.password === "") {
       if (password && password.trim().length > 0) {
         const hashed = await bcrypt.hash(password, 10);
@@ -32,10 +43,15 @@ export async function PUT(req) {
       }
     }
 
+    // ✅ Save updated user
     await user.save();
+
     return NextResponse.json({ success: true, user });
   } catch (err) {
-    console.error(err);
-    return NextResponse.json({ error: "Server error" }, { status: 500 });
+    console.error("Update error:", err);
+    return NextResponse.json(
+      { error: "Server error: " + err.message },
+      { status: 500 }
+    );
   }
 }

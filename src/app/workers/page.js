@@ -11,7 +11,8 @@ export default function Workers() {
   const [error, setError] = useState(null);
   const [actionMode, setActionMode] = useState("detail"); // "edit" | "delete" | "detail"
   const [borrowedAmounts, setBorrowedAmounts] = useState({});
-  const [loadingWorker, setLoadingWorker] = useState(null); // worker being clicked
+  const [loadingWorker, setLoadingWorker] = useState(null); // currently loading worker
+  const [globalDeleting, setGlobalDeleting] = useState(false); // 🔥 new state for delete overlay
   const router = useRouter();
   const { data: session, status } = useSession();
 
@@ -62,6 +63,9 @@ export default function Workers() {
     if (!confirm("Are you sure you want to delete this worker?")) return;
 
     try {
+      setGlobalDeleting(true); // 🔥 show overlay
+      setLoadingWorker(id);
+
       const res = await fetch(`/api/workers/archive-delete/${id}`, { method: "POST" });
       const data = await res.json();
 
@@ -73,6 +77,9 @@ export default function Workers() {
       }
     } catch (err) {
       alert("Something went wrong: " + err.message);
+    } finally {
+      setGlobalDeleting(false); // 🔥 hide overlay
+      setLoadingWorker(null);
     }
   };
 
@@ -80,7 +87,15 @@ export default function Workers() {
   if (error) return <p className="text-black">Error: {error}</p>;
 
   return (
-    <div>
+    <div className="relative">
+      {/* 🔥 Global overlay when deleting */}
+      {globalDeleting && (
+        <div className="fixed inset-0 bg-black/40 backdrop-blur-sm flex flex-col items-center justify-center z-50">
+          <div className="w-10 h-10 border-4 border-white border-t-transparent rounded-full animate-spin mb-4"></div>
+          <p className="text-white font-semibold text-lg">Deleting worker...</p>
+        </div>
+      )}
+
       {workers.length === 0 ? (
         <div className="bg-white text-black border-black shadow rounded-lg p-4 flex flex-col justify-center my-5 items-center h-32">
           <li className="text-black list-none mb-3">No workers found.</li>
@@ -141,6 +156,7 @@ export default function Workers() {
                   loadingWorker === worker._id ? "opacity-70 pointer-events-none" : ""
                 }`}
                 onClick={() => {
+                  if (globalDeleting) return; // block clicks while deleting
                   if (actionMode === "edit") handleEditWorker(worker._id);
                   else if (actionMode === "delete") handleDeleteWorker(worker._id);
                   else {
@@ -164,7 +180,7 @@ export default function Workers() {
                   </div>
                 </div>
 
-                {/* Loading Spinner Overlay */}
+                {/* Spinner overlay for individual card */}
                 {loadingWorker === worker._id && (
                   <div className="absolute inset-0 flex items-center justify-center bg-white/70 rounded">
                     <div className="w-6 h-6 border-2 border-blue-600 border-t-transparent rounded-full animate-spin"></div>

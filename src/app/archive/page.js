@@ -14,7 +14,9 @@ export default function ArchivePage() {
     archivedAttendances: [],
     archivedWorkers: [],
   });
-  const [deleteMode, setDeleteMode] = useState(false); // toggle state
+  const [deleteMode, setDeleteMode] = useState(false);
+  const [deletingWorker, setDeletingWorker] = useState(null); // 🔥 track current delete operation
+  const [globalDeleting, setGlobalDeleting] = useState(false); // 🔥 show full-screen overlay
 
   useEffect(() => {
     if (status === "unauthenticated") router.push("/owner/login");
@@ -49,6 +51,9 @@ export default function ArchivePage() {
     if (!confirm("Are you sure you want to permanently delete this worker?")) return;
 
     try {
+      setDeletingWorker(workerId);
+      setGlobalDeleting(true); // 🔥 Show overlay
+
       const res = await fetch(`/api/archive/worker/${workerId}`, {
         method: "DELETE",
       });
@@ -60,9 +65,14 @@ export default function ArchivePage() {
         ...prev,
         archivedWorkers: prev.archivedWorkers.filter((w) => w._id !== workerId),
       }));
+
+      alert("Worker deleted successfully!");
     } catch (err) {
       console.error(err);
       alert("Error deleting worker: " + err.message);
+    } finally {
+      setDeletingWorker(null);
+      setGlobalDeleting(false);
     }
   }
 
@@ -73,20 +83,34 @@ export default function ArchivePage() {
     }
   }, [archivedData.archivedWorkers.length, deleteMode]);
 
-  if (loading) return <p className="text-center text-black mt-6">Loading...</p>;
-  if (error) return <p className="text-center text-red-500 mt-6">Error: {error}</p>;
+  if (loading)
+    return <p className="text-center text-black mt-6">Loading...</p>;
+  if (error)
+    return <p className="text-center text-red-500 mt-6">Error: {error}</p>;
 
   return (
-    <div className="min-h-screen bg-gray-50 p-6">
+    <div className="relative min-h-screen bg-gray-50 p-6">
+      {/* 🔥 Global overlay when deleting */}
+      {globalDeleting && (
+        <div className="fixed inset-0 bg-black/40 backdrop-blur-sm flex flex-col items-center justify-center z-50">
+          <div className="w-10 h-10 border-4 border-white border-t-transparent rounded-full animate-spin mb-4"></div>
+          <p className="text-white font-semibold text-lg">
+            Deleting worker...
+          </p>
+        </div>
+      )}
+
       <div className="flex items-center justify-between mb-4 flex-wrap">
         <h1 className="text-2xl font-bold text-black">Workers List :</h1>
 
-        {/* Toggle delete mode - only show if there are archived workers */}
+        {/* Toggle delete mode */}
         {archivedData.archivedWorkers.length > 0 && (
           <button
             onClick={() => setDeleteMode((prev) => !prev)}
             className={`p-2 rounded ${
-              deleteMode ? "bg-red-200 hover:bg-red-300" : "bg-gray-100 hover:bg-gray-200"
+              deleteMode
+                ? "bg-red-200 hover:bg-red-300"
+                : "bg-gray-100 hover:bg-gray-200"
             }`}
             title="Toggle Delete Mode"
           >
@@ -102,7 +126,9 @@ export default function ArchivePage() {
           {archivedData.archivedWorkers.map((worker) => (
             <li
               key={worker._id}
-              className="bg-white p-4 border border-black rounded shadow flex flex-col justify-center items-center h-28 text-black relative"
+              className={`bg-white p-4 border border-black rounded shadow flex flex-col justify-center items-center h-28 text-black relative ${
+                deletingWorker === worker._id ? "opacity-70 pointer-events-none" : ""
+              }`}
             >
               <p className="font-semibold">
                 {worker.firstName} {worker.lastName}
@@ -113,7 +139,6 @@ export default function ArchivePage() {
                   : `₹${worker.wageAmount}/month`}
               </p>
 
-              {/* Show trash per worker only in delete mode */}
               {deleteMode && (
                 <button
                   onClick={() => handleDelete(worker._id)}

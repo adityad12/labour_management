@@ -4,8 +4,6 @@ import { useState, useEffect } from "react";
 import { useSession } from "next-auth/react";
 import { useRouter } from "next/navigation";
 
-
-
 export default function OwnerProfile() {
   const router = useRouter();
   const { data: session, status } = useSession();
@@ -22,27 +20,27 @@ export default function OwnerProfile() {
   });
   const [loading, setLoading] = useState(false);
 
-
-    useEffect(() => {
-        if (status === "unauthenticated") router.push("/owner/login");
-    }, [status, router]);
+  useEffect(() => {
+    if (status === "unauthenticated") router.push("/owner/login");
+  }, [status, router]);
 
   useEffect(() => {
     if (session?.user) {
       fetch("/api/owner/me")
         .then((res) => res.json())
         .then((data) => {
-          setUser(data.user);
+          const u = data.user;
+          setUser(u);
           setForm({
-            firstName: data.user.firstName,
-            lastName: data.user.lastName,
-            email: data.user.email,
-            organisation: data.user.organisation,
-            phone: data.user.phone,
+            firstName: u.firstName || "",
+            lastName: u.lastName || "",
+            email: u.email || "",
+            organisation: u.organisation || "",
+            phone: u.phone || "",
             password: "",
             confirmPassword: "",
           });
-          console.log(data.user.hasPassword)
+          console.log(u.hasPassword);
         });
     }
   }, [session]);
@@ -68,7 +66,8 @@ export default function OwnerProfile() {
         return;
       }
     }
-    setLoading(true)
+
+    setLoading(true);
 
     const res = await fetch("/api/owner/update", {
       method: "PUT",
@@ -77,13 +76,14 @@ export default function OwnerProfile() {
     });
 
     const data = await res.json();
-    setLoading(false)
+    setLoading(false);
 
     if (data.success) {
-        alert("Profile updated!");
-        router.push("/dashboard")
+      alert("Profile updated!");
+      router.push("/dashboard");
+    } else {
+      alert(data.error || "Error updating profile");
     }
-    else alert(data.error || "Error updating profile");
   };
 
   if (!user) return <p>Loading...</p>;
@@ -117,7 +117,7 @@ export default function OwnerProfile() {
           name="organisation"
           value={form.organisation}
           onChange={handleChange}
-          placeholder="Organisation"
+          placeholder="Organisation (Optional)"
           className="w-full p-2 border rounded"
         />
         <input
@@ -155,7 +155,7 @@ export default function OwnerProfile() {
           disabled={loading}
           className="w-full bg-blue-600 text-white p-2 rounded hover:bg-blue-700 transition disabled:opacity-50 disabled:cursor-not-allowed"
         >
-          Save Changes
+          {loading ? "Saving..." : "Save Changes"}
         </button>
       </form>
     </div>

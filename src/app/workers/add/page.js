@@ -28,22 +28,23 @@ export default function AddWorkerPage() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-
-    // Trim phone: remove all spaces
     const trimmedPhone = phone.replace(/\s+/g, '').trim();
 
     try {
-      if (!isValidIndianPhone(trimmedPhone)) {
+      // Validate only if phone is entered
+      if (trimmedPhone && !isValidIndianPhone(trimmedPhone)) {
         alert("Please enter a valid 10-digit Indian mobile number");
         return;
       }
 
-      // Check if phone already exists
-      const checkRes = await fetch(`/api/workers?phone=${trimmedPhone}`);
-      const checkData = await checkRes.json();
-      if (checkData.exists) {
-        alert("Phone number already registered!");
-        return;
+      // Check if phone exists only if entered
+      if (trimmedPhone) {
+        const checkRes = await fetch(`/api/workers?phone=${trimmedPhone}`);
+        const checkData = await checkRes.json();
+        if (checkData.exists) {
+          alert("Phone number already registered!");
+          return;
+        }
       }
 
       setLoading(true);
@@ -55,10 +56,10 @@ export default function AddWorkerPage() {
         body: JSON.stringify({
           firstName,
           lastName,
-          phone: trimmedPhone, // use trimmed phone
+          phone: trimmedPhone || null, // optional
           wageType,
           wageAmount: Number(wageAmount),
-          borrowedAmount: hasBorrowed ? Number(borrowedAmount) : 0 // Pass borrowed amount
+          borrowedAmount: hasBorrowed ? Number(borrowedAmount) : 0,
         }),
         credentials: 'include',
       });
@@ -101,20 +102,21 @@ export default function AddWorkerPage() {
             className="w-full border border-gray-300 px-4 py-2 rounded text-black"
             value={lastName}
             onChange={(e) => setLastName(e.target.value)}
-            autoComplete="on"
             required
+            autoComplete="on"
           />
         </div>
 
-        {/* Phone */}
+        {/* Phone (optional now) */}
         <div className="mb-4">
-          <label className="block text-sm font-medium text-black mb-1">Phone Number</label>
+          <label className="block text-sm font-medium text-black mb-1">
+            Phone Number <span className="text-gray-500">(optional)</span>
+          </label>
           <input
             className="w-full border border-gray-300 px-4 py-2 rounded text-black"
             value={phone}
             onChange={(e) => setPhone(e.target.value)}
             type="tel"
-            required
             autoComplete="on"
           />
         </div>
@@ -126,14 +128,18 @@ export default function AddWorkerPage() {
             <button
               type="button"
               onClick={() => setWageType('daily')}
-              className={`w-1/2 py-3 px-4 rounded-lg shadow text-black text-lg font-semibold transition ${wageType === 'daily' ? 'bg-blue-500' : 'bg-white hover:bg-blue-500'}`}
-            >Daily Wage</button>
+              className={`w-1/2 py-3 px-4 rounded-lg shadow text-black text-lg font-semibold transition ${wageType === 'daily' ? 'bg-blue-500 text-white' : 'bg-white hover:bg-blue-500 hover:text-white'}`}
+            >
+              Daily Wage
+            </button>
           </div>
         </div>
 
         {/* Wage Amount */}
         <div className="mb-4">
-          <label className="block text-sm font-medium text-black mb-1">Wage Amount ({wageType === 'daily' ? '₹ per day' : '₹ per month'})</label>
+          <label className="block text-sm font-medium text-black mb-1">
+            Wage Amount ({wageType === 'daily' ? '₹ per day' : '₹ per month'})
+          </label>
           <input
             type="number"
             min="0"
@@ -152,12 +158,16 @@ export default function AddWorkerPage() {
               type="button"
               onClick={() => setHasBorrowed(true)}
               className={`py-2 px-4 rounded ${hasBorrowed ? 'bg-blue-500 text-white' : 'bg-gray-200 text-black'}`}
-            >Yes</button>
+            >
+              Yes
+            </button>
             <button
               type="button"
               onClick={() => { setHasBorrowed(false); setBorrowedAmount(0); }}
               className={`py-2 px-4 rounded ${!hasBorrowed ? 'bg-blue-500 text-white' : 'bg-gray-200 text-black'}`}
-            >No</button>
+            >
+              No
+            </button>
           </div>
           {hasBorrowed && (
             <input
@@ -178,7 +188,9 @@ export default function AddWorkerPage() {
           disabled={loading}
           className="w-full bg-blue-700 text-white py-2 mt-4 rounded transition 
            hover:bg-blue-800 disabled:opacity-50 disabled:cursor-not-allowed"
-        >{loading ? "Registering Worker..." : "Register"}</button>
+        >
+          {loading ? "Registering Worker..." : "Register"}
+        </button>
       </div>
     </form>
   );
