@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import { toast } from "react-hot-toast";
 import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
+import Link from "next/link";
 
 export default function ChangePasswordPage() {
   const [currentPassword, setCurrentPassword] = useState("");
@@ -111,6 +112,18 @@ export default function ChangePasswordPage() {
           {loading ? "Changing..." : "Change Password"}
         </button>
       </form>
+      <p className="mt-4 text-sm text-center text-gray-600">
+        Forgot Password{' '}
+        <Link href="/owner/forgot-password" className="text-blue-600 hover:underline">
+          Click here
+        </Link>
+      </p>
+      <p className="mt-4 text-sm text-center text-gray-600">
+              Set Password{' '}
+              <Link href="/owner/edit-details" className="text-blue-600 hover:underline">
+                Click here
+              </Link>
+      </p>
     </div>
   );
 }

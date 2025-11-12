@@ -14,6 +14,7 @@ export default function OwnerProfile() {
   const [form, setForm] = useState({
     firstName: "",
     lastName: "",
+    email: "",
     organisation: "",
     phone: "",
     password: "",
@@ -35,6 +36,7 @@ export default function OwnerProfile() {
           setForm({
             firstName: data.user.firstName,
             lastName: data.user.lastName,
+            email: data.user.email,
             organisation: data.user.organisation,
             phone: data.user.phone,
             password: "",
@@ -103,6 +105,13 @@ export default function OwnerProfile() {
           onChange={handleChange}
           placeholder="Last Name"
           className="w-full p-2 border rounded"
+        />
+        <input
+          name="email"
+          value={form.email}
+          placeholder="Email"
+          className="w-full p-2 border rounded bg-gray-100 cursor-not-allowed"
+          disabled
         />
         <input
           name="organisation"
