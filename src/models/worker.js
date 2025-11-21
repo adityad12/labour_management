@@ -2,6 +2,7 @@ import mongoose from 'mongoose';
 
 const WorkerSchema = new mongoose.Schema({
   OwnerId: { type: String, required: true },
+
   firstName: {
     type: String,
     required: true,
@@ -15,8 +16,6 @@ const WorkerSchema = new mongoose.Schema({
   phone: {
     type: String,
     required: false,
-    unique: true, // prevent duplicates if provided
-    sparse: true, // allow multiple null/undefined values
     validate: {
       validator: function (v) {
         // Allow empty/null OR valid number (+country optional, 10–15 digits)
@@ -39,19 +38,32 @@ const WorkerSchema = new mongoose.Schema({
     min: 0,
   },
 
-  borrowedAmount: {  // New field
+  borrowedAmount: {
     type: Number,
     default: 0,
     min: 0,
   },
 
-    dueSalary: {  // New field
+  dueSalary: {
     type: Number,
     default: 0,
     min: 0,
   },
-
 
 }, { timestamps: true });
 
-export default mongoose.models.Worker || mongoose.model('Worker', WorkerSchema);
+
+// ✅ NEW: Proper unique index (NULL values allowed)
+WorkerSchema.index(
+  { phone: 1 },
+  {
+    unique: true,
+    sparse: true,
+    partialFilterExpression: {
+      phone: { $exists: true, $ne: null }
+    }
+  }
+);
+
+export default mongoose.models.Worker ||
+  mongoose.model('Worker', WorkerSchema);

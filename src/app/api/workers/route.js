@@ -69,7 +69,11 @@ export async function POST(req) {
       );
     }
 
-    const existingWorker = await Worker.findOne({ phone });
+    let existingWorker = null;
+    if (phone && phone.trim() !== "") {
+      existingWorker = await Worker.findOne({ phone });
+    }
+
     if (existingWorker) {
       return NextResponse.json(
         { success: false, error: "Phone number already exists" },
