@@ -18,7 +18,10 @@ export async function GET(req) {
 
     const token = await getToken({ req, secret });
     if (!token) {
-      return NextResponse.json({ success: false, message: "Unauthorized" }, { status: 401 });
+      return NextResponse.json(
+        { success: false, message: "Unauthorized" },
+        { status: 401 }
+      );
     }
 
     const ownerId = token.id || token.sub;
@@ -26,7 +29,7 @@ export async function GET(req) {
     const { searchParams } = new URL(req.url);
     let dateISO = searchParams.get("date");
 
-    // default to today
+    // Default to today
     if (!dateISO) {
       const d = new Date();
       const yyyy = d.getUTCFullYear();
@@ -44,10 +47,18 @@ export async function GET(req) {
 
     const { start, end } = toRange(dateISO);
 
-    // 1) fetch all workers of the owner
-    const workers = await Worker.find({ OwnerId: ownerId }).sort({ createdAt: -1 }).lean();
+    // Fetch all workers of the owner
+    let workers = await Worker.find({ OwnerId: ownerId })
+      .sort({ createdAt: -1 })
+      .lean();
 
-    // 2) fetch attendance for the selected date
+    // ⚠️ Filter: keep ONLY workers created BEFORE or ON the selected date
+    const selectedDateEnd = new Date(dateISO + "T23:59:59.999Z");
+    workers = workers.filter(
+      (w) => new Date(w.createdAt) <= selectedDateEnd
+    );
+
+    // Fetch attendance for that specific date
     const attendance = await Attendance.find({
       workerId: { $in: workers.map((w) => w._id) },
       date: { $gte: start, $lte: end },
@@ -55,17 +66,23 @@ export async function GET(req) {
 
     const markedSet = new Set(attendance.map((a) => String(a.workerId)));
 
-    const unmarkedWorkers = workers.filter((w) => !markedSet.has(String(w._id)));
+    // Marked workers
     const markedWorkers = workers
       .filter((w) => markedSet.has(String(w._id)))
       .map((w) => {
-        const a = attendance.find((x) => String(x.workerId) === String(w._id));
+        const a = attendance.find(
+          (x) => String(x.workerId) === String(w._id)
+        );
         return {
           ...w,
           attendanceStatus: a?.status || null,
         };
       });
 
+    // Unmarked workers
+    const unmarkedWorkers = workers.filter(
+      (w) => !markedSet.has(String(w._id))
+    );
 
     return NextResponse.json({
       success: true,
