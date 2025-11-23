@@ -6,9 +6,16 @@ import Attendance from "@/models/attendance";
 
 const secret = process.env.NEXTAUTH_SECRET;
 
+// LOCAL TIME RANGE
 function toRange(dateISO) {
-  const start = new Date(dateISO + "T00:00:00.000Z");
-  const end = new Date(dateISO + "T23:59:59.999Z");
+  const d = new Date(dateISO);
+
+  const start = new Date(d);
+  start.setHours(0, 0, 0, 0); // Local midnight
+
+  const end = new Date(d);
+  end.setHours(23, 59, 59, 999); // Local end of day
+
   return { start, end };
 }
 
@@ -29,12 +36,12 @@ export async function GET(req) {
     const { searchParams } = new URL(req.url);
     let dateISO = searchParams.get("date");
 
-    // Default to today
+    // Local TODAY (no UTC)
     if (!dateISO) {
-      const d = new Date();
-      const yyyy = d.getUTCFullYear();
-      const mm = String(d.getUTCMonth() + 1).padStart(2, "0");
-      const dd = String(d.getUTCDate()).padStart(2, "0");
+      const d = new Date(); // local time
+      const yyyy = d.getFullYear();
+      const mm = String(d.getMonth() + 1).padStart(2, "0");
+      const dd = String(d.getDate()).padStart(2, "0");
       dateISO = `${yyyy}-${mm}-${dd}`;
     }
 
@@ -45,6 +52,7 @@ export async function GET(req) {
       );
     }
 
+    // LOCAL range
     const { start, end } = toRange(dateISO);
 
     // Fetch all workers of the owner
@@ -52,13 +60,15 @@ export async function GET(req) {
       .sort({ createdAt: -1 })
       .lean();
 
-    // ⚠️ Filter: keep ONLY workers created BEFORE or ON the selected date
-    const selectedDateEnd = new Date(dateISO + "T23:59:59.999Z");
+    // Filter: worker must exist BEFORE or ON that date (LOCAL)
+    const selectedDateEnd = new Date(dateISO);
+    selectedDateEnd.setHours(23, 59, 59, 999);
+
     workers = workers.filter(
       (w) => new Date(w.createdAt) <= selectedDateEnd
     );
 
-    // Fetch attendance for that specific date
+    // Fetch attendance for that specific date (LOCAL)
     const attendance = await Attendance.find({
       workerId: { $in: workers.map((w) => w._id) },
       date: { $gte: start, $lte: end },
@@ -90,6 +100,7 @@ export async function GET(req) {
       unmarkedWorkers,
       markedWorkers,
     });
+
   } catch (err) {
     console.error("unmarked workers error:", err);
     return NextResponse.json(

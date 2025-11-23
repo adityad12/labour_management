@@ -71,58 +71,8 @@ body {
   background: #fee2e2 !important; /* red */
   border-radius: 9999px !important;
 }
-
-/* ================================
-   REACT-CALENDAR FIXES + COLORS
-   ================================ */
-
-/* REMOVE BLUE TILE FOR TODAY */
-.react-calendar__tile--now,
-.react-calendar__tile--now:enabled:hover,
-.react-calendar__tile--now:enabled:focus {
-  background: none !important;
-  color: inherit !important;
-  font-weight: normal !important;
+.react-calendar__tile--selected {
+  background: #e5e7eb !important; /* Tailwind gray-200 */
+  color: black !important;
+  border-radius: 50% !important; /* makes it circular */
 }
-
-/* REMOVE BLUE SELECTION TILE */
-.react-calendar__tile--active,
-.react-calendar__tile--active:enabled:hover,
-.react-calendar__tile--active:enabled:focus {
-  background: none !important;
-  color: inherit !important;
-}
-
-/* PREVIOUS MONTH — GREY */
-.rc-prev {
-  opacity: 0.35 !important;
-  pointer-events: none !important;
-}
-
-/* FUTURE DATES — GREY */
-.rc-future {
-  opacity: 0.35 !important;
-  pointer-events: none !important;
-}
-
-/* BG COLORS FOR CURRENT MONTH DAYS */
-.rc-full {
-  background: #d1fae5 !important; /* green-100 */
-}
-
-.rc-partial {
-  background: #fef9c3 !important; /* yellow-100 */
-}
-
-.rc-none {
-  background: #fee2e2 !important; /* red-200 */
-}
-
-/* SMALL TEXT FOR NUMBERS */
-.rc-tiny {
-  font-size: 10px;
-  text-align: right;
-  padding-right: 4px;
-  color: #374151;
-}
-

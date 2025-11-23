@@ -227,15 +227,29 @@ export default function AttendancePage() {
       )}
 
       {/* Edit link */}
-      <div className="mt-6 flex flex-col items-center gap-2">
-        <Link href="/attendance/history" className="text-blue-500 underline">
-          Edit Today&apos;s Attendance
-        </Link>
+      <div className="mt-6 flex flex-col items-center gap-2 w-full max-w-xs">
+      <Link
+        href="/attendance/history"
+        className="w-full text-center py-2 rounded-lg border border-blue-400 text-blue-600 hover:bg-blue-50 transition"
+      >
+        Edit Today&apos;s Attendance
+      </Link>
 
-        <Link href="/attendance/past" className="text-blue-500 underline">
-          Mark Previous 5 day&apos;s Attendance
-        </Link>
-      </div>
+      <Link
+        href="/attendance/past"
+        className="w-full text-center py-2 rounded-lg border border-blue-400 text-blue-600 hover:bg-blue-50 transition"
+      >
+        Mark Previous 5 Day&apos;s Attendance
+      </Link>
+
+      <Link 
+        href="/attendance/daily"
+        className="w-full text-center py-2 rounded-lg border border-blue-400 text-blue-600 hover:bg-blue-50 transition"
+      >
+        📅 View Attendance by Date
+      </Link>
+    </div>
+
 
       <h2 className="text-xl font-semibold mb-4 text-black mt-10 text-center">
         Weekly Attendance Charts

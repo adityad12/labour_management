@@ -8,10 +8,16 @@ import SalaryTransaction from "@/models/salaryTransaction";
 
 const secret = process.env.NEXTAUTH_SECRET;
 
-// Convert "YYYY-MM-DD" into start & end of that day
-function toRange(dateISO) {
-  const start = new Date(dateISO + "T00:00:00.000Z");
-  const end = new Date(dateISO + "T23:59:59.999Z");
+// Convert local "YYYY-MM-DD" to local day range
+function toLocalDayRange(dateISO) {
+  const d = new Date(dateISO);
+
+  const start = new Date(d);
+  start.setHours(0, 0, 0, 0); // local midnight
+
+  const end = new Date(d);
+  end.setHours(23, 59, 59, 999); // local end of day
+
   return { start, end };
 }
 
@@ -21,7 +27,10 @@ export async function POST(req) {
 
     const token = await getToken({ req, secret });
     if (!token)
-      return NextResponse.json({ success: false, message: "Unauthorized" }, { status: 401 });
+      return NextResponse.json(
+        { success: false, message: "Unauthorized" },
+        { status: 401 }
+      );
 
     const { workerId, status, date } = await req.json();
 
@@ -34,11 +43,15 @@ export async function POST(req) {
 
     const worker = await Worker.findById(workerId);
     if (!worker)
-      return NextResponse.json({ success: false, message: "Worker not found" }, { status: 404 });
+      return NextResponse.json(
+        { success: false, message: "Worker not found" },
+        { status: 404 }
+      );
 
-    const { start, end } = toRange(date);
+    // RANGE FOR LOCAL DAY
+    const { start, end } = toLocalDayRange(date);
 
-    // Check if attendance already marked for this date
+    // Check if attendance exists for that day (LOCAL)
     const existing = await Attendance.findOne({
       workerId,
       date: { $gte: start, $lte: end },
@@ -51,15 +64,18 @@ export async function POST(req) {
       });
     }
 
-    // ---- CREATE ATTENDANCE ----
+    // ---- CREATE ATTENDANCE (LOCAL DATE) ----
+    const attendanceDate = new Date(date);
+    attendanceDate.setHours(12, 0, 0, 0); // store at noon (safe local time)
+
     const newAttendance = await Attendance.create({
       workerId,
       status: status.toLowerCase(),
       remarks: "",
-      date: new Date(date), // exact date
+      date: attendanceDate,
     });
 
-    // ---- CALCULATE SALARY CREDIT ----
+    // ---- SALARY CREDIT ----
     let creditAmount = 0;
     if (status.toLowerCase() === "present") {
       creditAmount = worker.wageAmount;
@@ -67,7 +83,7 @@ export async function POST(req) {
       creditAmount = worker.wageAmount / 2;
     }
 
-    // ---- CREDIT SALARY IF > 0 ----
+    // Credit salary if needed
     if (creditAmount > 0) {
       await SalaryTransaction.create({
         ownerId: token.id,
@@ -77,10 +93,10 @@ export async function POST(req) {
         note: `Attendance marked: ${status}`,
         oldBalance: Number(worker.dueSalary),
         newBalance: Number(worker.dueSalary) + Number(creditAmount),
-        date: new Date(date)
+        date: attendanceDate,
       });
 
-      // Update dueSalary
+      // Update worker balance
       worker.dueSalary += creditAmount;
       await worker.save();
     }
