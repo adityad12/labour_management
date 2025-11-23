@@ -8,6 +8,8 @@ import "swiper/css";
 import "swiper/css/navigation";
 import "swiper/css/pagination";
 import WeeklyAttendanceChart from "@/app/components/weeklyRadialCharts";
+import { useSession } from "next-auth/react";
+import { useRouter } from "next/navigation";
 
 export default function AttendancePage() {
   const [workers, setWorkers] = useState([]);
@@ -16,6 +18,12 @@ export default function AttendancePage() {
   const [showCards, setShowCards] = useState(false);
   const [workersAttendance, setWorkersAttendance] = useState([]);
   const [loadingWorker, setLoadingWorker] = useState(null); // workerId being updated
+  const { data: session, status } = useSession();
+  const router = useRouter()
+
+  useEffect(() => {
+      if (status === "unauthenticated") router.push("/owner/login");
+    }, [status, router]);
 
   const today = new Date();
   const formattedDate = today.toLocaleDateString("en-IN", {

@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import Calendar from "react-calendar";
 import "react-calendar/dist/Calendar.css";
 import { useRouter } from "next/navigation";
+import { useSession } from "next-auth/react";
 
 export default function DailyAttendancePage() {
   const [selectedDate, setSelectedDate] = useState(new Date());
@@ -12,9 +13,14 @@ export default function DailyAttendancePage() {
   const [presentWorkers, setPresentWorkers] = useState([]);
   const [halfWorkers, setHalfWorkers] = useState([]);
   const [absentWorkers, setAbsentWorkers] = useState([]);
+  const { data: session, status } = useSession();
   const router = useRouter()
 
   // FIXED: Local date formatting (No UTC shift)
+  useEffect(() => {
+    if (status === "unauthenticated") router.push("/owner/login");
+  }, [status, router]);
+
   const formatDate = (date) => {
     const d = new Date(date);
     const year = d.getFullYear();

@@ -11,9 +11,12 @@ export default function AttendancePage() {
   const [loading, setLoading] = useState(true);
   const [editingWorker, setEditingWorker] = useState(null);
   const [selectingWorker, setSelectingWorker] = useState(false);
-  const { data: session } = useSession();
+  const { data: session, status } = useSession();
   const router = useRouter();
 
+  useEffect(() => {
+      if (status === "unauthenticated") router.push("/owner/login");
+    }, [status, router]);
 
   useEffect(() => {
     async function fetchWorkers() {

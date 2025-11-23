@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
+import { useSession } from "next-auth/react";
 
 // Convert to YYYY-MM-DD
 function toISODate(d) {
@@ -21,7 +22,13 @@ function getWeekdayName(isoDate) {
 export default function AttendanceLastFiveDaysPage() {
   const today = new Date();
   const router = useRouter();
+  const { data: session, status } = useSession();
+
+  useEffect(() => {
+      if (status === "unauthenticated") router.push("/owner/login");
+    }, [status, router]);
   // Generate last 5 days EXCLUDING today
+  
   const lastFiveDays = [...Array(5)].map((_, i) => {
     const d = new Date();
     d.setDate(d.getDate() - (i + 1));
