@@ -3,6 +3,7 @@ import "./globals.css";
 import Navbar from "@/app/components/NavBar";
 import SessionProvider from "@/app/providers/SessionProvider";
 import { Toaster } from "react-hot-toast";
+import AttendanceCheck from "./components/AttendanceCheck";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -27,6 +28,7 @@ export default function RootLayout({ children }) {
           <Navbar />
           <main className="p-6">{children}</main>
           <Toaster position="top-right" reverseOrder={false} />
+          <AttendanceCheck />
         </SessionProvider>
       </body>
     </html>

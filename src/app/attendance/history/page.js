@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { PencilIcon, LockClosedIcon } from "@heroicons/react/24/outline";
 import { toast } from "react-hot-toast";
 import { useSession } from "next-auth/react";
+import { useRouter } from "next/navigation";
 
 export default function AttendancePage() {
   const [workers, setWorkers] = useState([]);
@@ -11,6 +12,8 @@ export default function AttendancePage() {
   const [editingWorker, setEditingWorker] = useState(null);
   const [selectingWorker, setSelectingWorker] = useState(false);
   const { data: session } = useSession();
+  const router = useRouter();
+
 
   useEffect(() => {
     async function fetchWorkers() {
@@ -64,26 +67,41 @@ export default function AttendancePage() {
   if (loading)
     return <p className="text-center text-black mt-10">Loading...</p>;
   if (!workers || workers.length === 0)
-    return <p className="text-center mt-10">No workers found</p>;
+    return <p className="text-center text-black mt-10">No attendance found</p>;
 
   return (
     <div className="px-4 py-6">
       {/* Header */}
+      
       <div className="flex items-center justify-between mb-6">
         <h1 className="text-xl text-black font-bold">
           Attendance History (Today)
         </h1>
-        <button
-          className="flex items-center gap-1 text-blue-500 hover:text-blue-700"
-          onClick={() => {
-            setSelectingWorker((prev) => !prev);
-            setEditingWorker(null);
-          }}
-        >
-          <PencilIcon className="w-5 h-5" />
-          Edit
-        </button>
-      </div>
+
+        <div className="flex items-center gap-3">
+          <button
+            className="flex items-center gap-1 text-blue-500 hover:text-blue-700"
+            onClick={() => {
+              setSelectingWorker((prev) => !prev);
+              setEditingWorker(null);
+            }}
+          >
+            <PencilIcon className="w-5 h-5" />
+            Edit
+          </button>
+          
+          <button
+            className="flex items-center gap-1 text-gray-600 hover:text-gray-800"
+            onClick={() => router.push("/attendance")}
+          >
+            <span className="text-sm">Back</span>
+          </button>
+
+          {/* Edit Button */}
+          
+        </div>
+</div>
+
 
       {/* Select worker message */}
       {selectingWorker && !editingWorker && (

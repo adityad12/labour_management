@@ -80,7 +80,7 @@ export default function BorrowRepayForm() {
     setLoadingTransactions(true);
     setTransactionsError("");
     try {
-      const fetchLimit = lmt === "all" ? "" : lmt;
+      const fetchLimit = lmt === "all" ? "all" : lmt;
       const res = await fetch(`/api/borrow/transactions?limit=${fetchLimit}`);
       const data = await res.json();
       if (data.success) setTransactions(data.transactions);

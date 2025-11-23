@@ -51,7 +51,7 @@ export default function LedgerPage() {
   useEffect(() => {
     setTransactionsLoading(true);
     setTransactionsError("");
-    const fetchLimit = limit === "all" ? "" : limit;
+    const fetchLimit = limit === "all" ? "all" : limit;
     const workerQuery =
       selectedWorker === "all" ? "" : `&workerId=${selectedWorker}`;
     const typeQuery =

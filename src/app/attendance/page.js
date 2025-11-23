@@ -227,9 +227,13 @@ export default function AttendancePage() {
       )}
 
       {/* Edit link */}
-      <div className="mt-6">
+      <div className="mt-6 flex flex-col items-center gap-2">
         <Link href="/attendance/history" className="text-blue-500 underline">
           Edit Today&apos;s Attendance
+        </Link>
+
+        <Link href="/attendance/past" className="text-blue-500 underline">
+          Mark Previous 5 day&apos;s Attendance
         </Link>
       </div>
 

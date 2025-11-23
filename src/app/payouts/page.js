@@ -97,8 +97,9 @@ useEffect(() => {
   useEffect(() => {
     setLoadingActivities(true);
     setActivitiesError("");
-    const fetchLimit = limit === "all" ? "" : limit;
+    const fetchLimit = limit === "all" ? "all" : limit;
     fetch(`/api/salary/recent?limit=${fetchLimit}`, { credentials: "include" })
+
       .then((res) => res.json())
       .then((data) => {
         if (data.success) setActivities(data.recent);
