@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import Calendar from "react-calendar";
 import "react-calendar/dist/Calendar.css";
+import { useRouter } from "next/navigation";
 
 export default function DailyAttendancePage() {
   const [selectedDate, setSelectedDate] = useState(new Date());
@@ -11,6 +12,7 @@ export default function DailyAttendancePage() {
   const [presentWorkers, setPresentWorkers] = useState([]);
   const [halfWorkers, setHalfWorkers] = useState([]);
   const [absentWorkers, setAbsentWorkers] = useState([]);
+  const router = useRouter()
 
   // FIXED: Local date formatting (No UTC shift)
   const formatDate = (date) => {
@@ -66,7 +68,7 @@ export default function DailyAttendancePage() {
       </h1>
       <div className="w-full flex justify-end">
         <button
-            onClick={() => window.location.href = "/attendance"}
+            onClick={() => router.push("/attendance")}
             className="text-sm text-gray-600 hover:text-gray-800 underline"
         >
             Back
