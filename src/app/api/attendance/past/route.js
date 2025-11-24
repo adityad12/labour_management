@@ -54,8 +54,20 @@ export async function POST(req) {
 
     const existing = await Attendance.findOne({
       workerId,
-      date: { $gte: start, $lte: end },
+      $expr: {
+        $eq: [
+          {
+            $dateToString: {
+              format: "%Y-%m-%d",
+              date: "$date",
+              timezone: "Asia/Kolkata",
+            }
+          },
+          date
+        ]
+      }
     });
+
 
     if (existing) {
       return NextResponse.json({
