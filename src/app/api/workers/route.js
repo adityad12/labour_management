@@ -109,6 +109,8 @@ export async function POST(req) {
         workerId: newWorker._id,
         type: "borrow",
         amount: borrowed,
+        oldAmount: 0,
+        newAmount: borrowed,
         note: "Initial borrowed amount",
         date: new Date(),
       });
