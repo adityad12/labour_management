@@ -7,6 +7,13 @@ import Attendance from "@/models/attendance";
 
 const secret = process.env.NEXTAUTH_SECRET;
 
+// Helper: Get today's date in IST (YYYY-MM-DD)
+function getTodayIST() {
+  const now = new Date();
+  const ist = new Date(now.getTime() + 5.5 * 60 * 60 * 1000);
+  return ist.toISOString().split("T")[0];
+}
+
 export async function GET(req) {
   try {
     await dbConnect();
@@ -24,23 +31,30 @@ export async function GET(req) {
       );
     }
 
-    // Get owner’s workers
+    const today = getTodayIST();
+
+    // Fetch owner’s workers
     const workers = await Worker.find({ OwnerId: token.id })
       .sort({ createdAt: -1 })
       .lean();
 
-    // Today’s range
-    const todayStart = new Date();
-    todayStart.setHours(0, 0, 0, 0);
-    const todayEnd = new Date();
-    todayEnd.setHours(23, 59, 59, 999);
-
-    // Attendance records for today
+    // Attendance for today (IST-based matching)
     const attendanceRecords = await Attendance.find({
-      date: { $gte: todayStart, $lte: todayEnd },
+      $expr: {
+        $eq: [
+          {
+            $dateToString: {
+              date: "$date",
+              format: "%Y-%m-%d",
+              timezone: "Asia/Kolkata",
+            },
+          },
+          today,
+        ],
+      },
     }).lean();
 
-    // Merge workers + today’s attendance
+    // Merge workers with today's attendance
     const workersWithAttendance = workers
       .map((worker) => {
         const attendance = attendanceRecords.find(
@@ -56,12 +70,13 @@ export async function GET(req) {
           wageType: worker.wageType,
           wageAmount: worker.wageAmount,
           attendanceStatus: attendance.status,
-          locked: attendance.locked || false, // 👈 add locked info
+          locked: attendance.locked || false,
         };
       })
       .filter(Boolean);
 
     return NextResponse.json({ success: true, workers: workersWithAttendance });
+
   } catch (err) {
     console.error(err);
     return NextResponse.json(
