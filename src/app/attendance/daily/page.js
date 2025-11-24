@@ -14,13 +14,14 @@ export default function DailyAttendancePage() {
   const [halfWorkers, setHalfWorkers] = useState([]);
   const [absentWorkers, setAbsentWorkers] = useState([]);
   const { data: session, status } = useSession();
-  const router = useRouter()
+  const router = useRouter();
 
-  // FIXED: Local date formatting (No UTC shift)
+  // Redirect if not logged in
   useEffect(() => {
     if (status === "unauthenticated") router.push("/owner/login");
   }, [status, router]);
 
+  // Format YYYY-MM-DD for API
   const formatDate = (date) => {
     const d = new Date(date);
     const year = d.getFullYear();
@@ -49,7 +50,14 @@ export default function DailyAttendancePage() {
         return;
       }
 
-      const attendance = data.attendance;
+      // Convert UTC → IST properly
+      const attendance = data.attendance.map((a) => ({
+        ...a,
+        // Use dateUTC if backend sends it, else fallback to a.date
+        localDate: new Date(a.dateUTC ?? a.date).toLocaleString("en-IN", {
+          timeZone: "Asia/Kolkata",
+        }),
+      }));
 
       setPresentWorkers(attendance.filter((w) => w.status?.toLowerCase() === "present"));
       setHalfWorkers(attendance.filter((w) => w.status?.toLowerCase() === "half"));
@@ -72,16 +80,16 @@ export default function DailyAttendancePage() {
       <h1 className="text-2xl font-semibold text-blue-600 mb-6 text-center">
         Daily Attendance Tracker
       </h1>
+      
       <div className="w-full flex justify-end">
         <button
-            onClick={() => router.push("/attendance")}
-            className="text-sm text-gray-600 hover:text-gray-800 underline"
+          onClick={() => router.push("/attendance")}
+          className="text-sm text-gray-600 hover:text-gray-800 underline"
         >
-            Back
+          Back
         </button>
-        </div>
+      </div>
 
-      
       <p className="text-black text-sm mt-4">
         Select a date to view attendance for that day
       </p>
@@ -94,31 +102,27 @@ export default function DailyAttendancePage() {
             fetchAttendance(date);
           }}
           value={selectedDate}
-          maxDate={new Date()} // Disable future dates
-
+          maxDate={new Date()}
           tileClassName={({ date, view, activeStartDate }) => {
             const today = new Date();
             today.setHours(0, 0, 0, 0);
 
-            // Highlight selected date
             if (date.toDateString() === selectedDate.toDateString()) {
               return "react-calendar__tile--selected";
             }
 
-            // Grey out prev/next month overflow dates
             if (
               view === "month" &&
               date.getMonth() !== activeStartDate.getMonth()
             ) {
               return "text-gray-400 opacity-40 cursor-not-allowed";
-            }   
+            }
 
             return null;
           }}
         />
       </div>
 
-      {/* Selected Date */}
       <p className="mt-6 text-lg font-medium text-gray-700">
         Attendance for:{" "}
         <span className="text-blue-600 font-semibold">
@@ -131,10 +135,8 @@ export default function DailyAttendancePage() {
         </span>
       </p>
 
-      {/* Loading */}
       {loading && <p className="mt-4 text-black">Loading attendance...</p>}
 
-      {/* Attendance Categories Grid */}
       <div className="w-full max-w-4xl mt-8 grid grid-cols-1 md:grid-cols-3 gap-6">
 
         {/* Present */}
@@ -145,19 +147,15 @@ export default function DailyAttendancePage() {
 
           {presentWorkers.length === 0 ? (
             <p className="text-black text-center">No workers present.</p>
-            ) : (
+          ) : (
             <ul className="space-y-2 text-center">
-                {presentWorkers.map((w) => (
-                <li
-                    key={w.workerId}
-                    className="border-b pb-1 text-gray-800 font-medium"
-                >
-                    {w.worker?.firstName} {w.worker?.lastName}
+              {presentWorkers.map((w) => (
+                <li key={w.workerId} className="border-b pb-1 text-gray-800 font-medium">
+                  {w.worker?.firstName} {w.worker?.lastName}
                 </li>
-                ))}
+              ))}
             </ul>
-            )}
-
+          )}
         </div>
 
         {/* Half Day */}
@@ -171,10 +169,7 @@ export default function DailyAttendancePage() {
           ) : (
             <ul className="space-y-2 text-center">
               {halfWorkers.map((w) => (
-                <li
-                  key={w.workerId}
-                  className="border-b pb-1 text-gray-800 font-medium"
-                >
+                <li key={w.workerId} className="border-b pb-1 text-gray-800 font-medium">
                   {w.worker?.firstName} {w.worker?.lastName}
                 </li>
               ))}
@@ -193,10 +188,7 @@ export default function DailyAttendancePage() {
           ) : (
             <ul className="space-y-2 text-center">
               {absentWorkers.map((w) => (
-                <li
-                  key={w.workerId}
-                  className="border-b pb-1 text-gray-800 font-medium"
-                >
+                <li key={w.workerId} className="border-b pb-1 text-gray-800 font-medium">
                   {w.worker?.firstName} {w.worker?.lastName}
                 </li>
               ))}
