@@ -6,15 +6,15 @@ import Attendance from "@/models/attendance";
 
 const secret = process.env.NEXTAUTH_SECRET;
 
-// LOCAL TIME RANGE
-function toRange(dateISO) {
+// Convert YYYY-MM-DD string into Date object (local)
+function toLocalRange(dateISO) {
   const d = new Date(dateISO);
 
   const start = new Date(d);
-  start.setHours(0, 0, 0, 0); // Local midnight
+  start.setHours(0, 0, 0, 0);
 
   const end = new Date(d);
-  end.setHours(23, 59, 59, 999); // Local end of day
+  end.setHours(23, 59, 59, 999);
 
   return { start, end };
 }
@@ -36,47 +36,54 @@ export async function GET(req) {
     const { searchParams } = new URL(req.url);
     let dateISO = searchParams.get("date");
 
-    // Local TODAY (no UTC)
+    // If not passed → use today in IST
     if (!dateISO) {
-      const d = new Date(); // local time
-      const yyyy = d.getFullYear();
-      const mm = String(d.getMonth() + 1).padStart(2, "0");
-      const dd = String(d.getDate()).padStart(2, "0");
+      const nowIST = new Date().toLocaleString("en-IN", {
+        timeZone: "Asia/Kolkata",
+      });
+      const dt = new Date(nowIST);
+      const yyyy = dt.getFullYear();
+      const mm = String(dt.getMonth() + 1).padStart(2, "0");
+      const dd = String(dt.getDate()).padStart(2, "0");
       dateISO = `${yyyy}-${mm}-${dd}`;
     }
 
     if (!/^\d{4}-\d{2}-\d{2}$/.test(dateISO)) {
-      return NextResponse.json(
-        { success: false, message: "Invalid date format." },
-        { status: 400 }
-      );
+      return NextResponse.json({
+        success: false,
+        message: "Invalid date format (expected YYYY-MM-DD)",
+      });
     }
 
-    // LOCAL range
-    const { start, end } = toRange(dateISO);
+    // Local range for worker creation filtering
+    const { start: localStart, end: localEnd } = toLocalRange(dateISO);
 
-    // Fetch all workers of the owner
+    // Fetch workers for that owner existing at that date
     let workers = await Worker.find({ OwnerId: ownerId })
       .sort({ createdAt: -1 })
       .lean();
 
-    // Filter: worker must exist BEFORE or ON that date (LOCAL)
-    const selectedDateEnd = new Date(dateISO);
-    selectedDateEnd.setHours(23, 59, 59, 999);
+    workers = workers.filter((w) => new Date(w.createdAt) <= localEnd);
 
-    workers = workers.filter(
-      (w) => new Date(w.createdAt) <= selectedDateEnd
-    );
-
-    // Fetch attendance for that specific date (LOCAL)
+    // IMPORTANT: Compare attendance using IST, not local JS
     const attendance = await Attendance.find({
       workerId: { $in: workers.map((w) => w._id) },
-      date: { $gte: start, $lte: end },
+      $expr: {
+        $eq: [
+          {
+            $dateToString: {
+              format: "%Y-%m-%d",
+              date: "$date",
+              timezone: "Asia/Kolkata",
+            },
+          },
+          dateISO,
+        ],
+      },
     }).lean();
 
     const markedSet = new Set(attendance.map((a) => String(a.workerId)));
 
-    // Marked workers
     const markedWorkers = workers
       .filter((w) => markedSet.has(String(w._id)))
       .map((w) => {
@@ -89,7 +96,6 @@ export async function GET(req) {
         };
       });
 
-    // Unmarked workers
     const unmarkedWorkers = workers.filter(
       (w) => !markedSet.has(String(w._id))
     );
@@ -100,12 +106,11 @@ export async function GET(req) {
       unmarkedWorkers,
       markedWorkers,
     });
-
   } catch (err) {
     console.error("unmarked workers error:", err);
-    return NextResponse.json(
-      { success: false, message: "Server error: " + err.message },
-      { status: 500 }
-    );
+    return NextResponse.json({
+      success: false,
+      message: "Server error: " + err.message,
+    });
   }
 }
