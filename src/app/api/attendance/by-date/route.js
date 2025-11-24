@@ -1,3 +1,4 @@
+// src/app/api/attendance/by-date/route.js  (or your route path)
 import { NextResponse } from "next/server";
 import { getToken } from "next-auth/jwt";
 import dbConnect from "@/lib/dbConnect";
@@ -31,23 +32,30 @@ export async function GET(req) {
       });
     }
 
-    // Local date
-    const selected = new Date(date);
+    // Convert selected local date → format: YYYY-MM-DD
+    const selectedDateStr = new Date(date).toISOString().split("T")[0];
 
-    const start = new Date(selected);
-    start.setHours(0, 0, 0, 0);
-
-    const end = new Date(selected);
-    end.setHours(23, 59, 59, 999);
-
-    // Fetch only this owner's workers
+    // Fetch all owner’s workers
     const ownerWorkers = await Worker.find({ OwnerId: ownerId }).lean();
     const ownerWorkerIds = ownerWorkers.map((w) => w._id);
 
-    // Fetch attendance for only those workers
+    // Fetch attendance for only those workers using IST date comparison
     const attendance = await Attendance.find({
       workerId: { $in: ownerWorkerIds },
-      date: { $gte: start, $lte: end },
+
+      // MATCH BY DATE IN IST (IMPORTANT!)
+      $expr: {
+        $eq: [
+          {
+            $dateToString: {
+              format: "%Y-%m-%d",
+              date: "$date",
+              timezone: "Asia/Kolkata"
+            }
+          },
+          selectedDateStr
+        ]
+      }
     }).populate("workerId");
 
     return NextResponse.json({
@@ -55,6 +63,7 @@ export async function GET(req) {
       attendance: attendance.map((a) => ({
         workerId: a.workerId?._id,
         status: a.status,
+        dateUTC: a.date,
         worker: {
           firstName: a.workerId?.firstName,
           lastName: a.workerId?.lastName,
