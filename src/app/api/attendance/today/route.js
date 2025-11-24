@@ -5,36 +5,44 @@ import Attendance from "@/models/attendance";
 import Worker from "@/models/worker";
 import SalaryTransaction from "@/models/salaryTransaction";
 
+function getTodayIST() {
+  const now = new Date();
+  const ist = new Date(now.getTime() + 5.5 * 60 * 60 * 1000);
+  return ist.toISOString().split("T")[0]; // YYYY-MM-DD
+}
+
 export async function GET() {
   try {
     await dbConnect();
 
-    // Get start and end of today
-    const startOfDay = new Date();
-    startOfDay.setHours(0, 0, 0, 0);
+    const today = getTodayIST();
 
-    const endOfDay = new Date();
-    endOfDay.setHours(23, 59, 59, 999);
-
-    // Fetch today's attendance
     const todayAttendance = await Attendance.find({
-      date: { $gte: startOfDay, $lte: endOfDay },
+      $expr: {
+        $eq: [
+          {
+            $dateToString: {
+              format: "%Y-%m-%d",
+              date: "$date",
+              timezone: "Asia/Kolkata",
+            },
+          },
+          today,
+        ],
+      },
     }).lean();
 
-    // Convert ObjectId to string for frontend
-    const formattedAttendance = todayAttendance.map((a) => ({
-      ...a,
-      _id: a._id.toString(),
-      workerId: a.workerId.toString(),
-    }));
-
-    return NextResponse.json({ success: true, attendance: formattedAttendance });
+    return NextResponse.json({
+      success: true,
+      attendance: todayAttendance.map(a => ({
+        ...a,
+        _id: a._id.toString(),
+        workerId: a.workerId.toString(),
+      })),
+    });
   } catch (err) {
     console.error(err);
-    return NextResponse.json(
-      { success: false, message: "Server error", attendance: [] },
-      { status: 500 }
-    );
+    return NextResponse.json({ success: false, attendance: [] });
   }
 }
 
