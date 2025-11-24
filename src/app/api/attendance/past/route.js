@@ -8,15 +8,16 @@ import SalaryTransaction from "@/models/salaryTransaction";
 
 const secret = process.env.NEXTAUTH_SECRET;
 
-// Convert local "YYYY-MM-DD" to local day range
+// Convert YYYY-MM-DD into a LOCAL DATE range (safe on Vercel)
 function toLocalDayRange(dateISO) {
-  const d = new Date(dateISO);
+  const [yyyy, mm, dd] = dateISO.split("-");
+  const d = new Date(yyyy, mm - 1, dd); // safe local creation
 
   const start = new Date(d);
-  start.setHours(0, 0, 0, 0); // local midnight
+  start.setHours(0, 0, 0, 0);
 
   const end = new Date(d);
-  end.setHours(23, 59, 59, 999); // local end of day
+  end.setHours(23, 59, 59, 999);
 
   return { start, end };
 }
@@ -48,10 +49,9 @@ export async function POST(req) {
         { status: 404 }
       );
 
-    // RANGE FOR LOCAL DAY
+    // Safe local range
     const { start, end } = toLocalDayRange(date);
 
-    // Check if attendance exists for that day (LOCAL)
     const existing = await Attendance.findOne({
       workerId,
       date: { $gte: start, $lte: end },
@@ -64,9 +64,10 @@ export async function POST(req) {
       });
     }
 
-    // ---- CREATE ATTENDANCE (LOCAL DATE) ----
-    const attendanceDate = new Date(date);
-    attendanceDate.setHours(12, 0, 0, 0); // store at noon (safe local time)
+    // Create attendance at LOCAL noon (safe)
+    const [yyyy, mm, dd] = date.split("-");
+    const attendanceDate = new Date(yyyy, mm - 1, dd);
+    attendanceDate.setHours(12, 0, 0, 0);
 
     const newAttendance = await Attendance.create({
       workerId,
@@ -75,7 +76,7 @@ export async function POST(req) {
       date: attendanceDate,
     });
 
-    // ---- SALARY CREDIT ----
+    // Salary credit
     let creditAmount = 0;
     if (status.toLowerCase() === "present") {
       creditAmount = worker.wageAmount;
@@ -83,7 +84,6 @@ export async function POST(req) {
       creditAmount = worker.wageAmount / 2;
     }
 
-    // Credit salary if needed
     if (creditAmount > 0) {
       await SalaryTransaction.create({
         ownerId: token.id,
@@ -96,7 +96,6 @@ export async function POST(req) {
         date: attendanceDate,
       });
 
-      // Update worker balance
       worker.dueSalary += creditAmount;
       await worker.save();
     }
