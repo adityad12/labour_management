@@ -58,16 +58,23 @@ export async function PUT(req) {
       );
     }
 
-    // Define today's date range
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    const tomorrow = new Date(today);
-    tomorrow.setDate(today.getDate() + 1);
+    const todayIST = getTodayIST();
 
-    // Find today's attendance
+    // 🔥 Find today's attendance using IST
     const record = await Attendance.findOne({
       workerId,
-      date: { $gte: today, $lt: tomorrow },
+      $expr: {
+        $eq: [
+          {
+            $dateToString: {
+              date: "$date",
+              format: "%Y-%m-%d",
+              timezone: "Asia/Kolkata",
+            },
+          },
+          todayIST,
+        ],
+      },
     });
 
     if (!record) {
@@ -77,7 +84,7 @@ export async function PUT(req) {
       );
     }
 
-    // Save old status for history
+    // Save old status
     const oldStatus = record.status;
     record.status = newStatus.toLowerCase();
     record.history.push({
@@ -89,36 +96,35 @@ export async function PUT(req) {
 
     await record.save();
 
-    // ----- Salary update -----
     const worker = await Worker.findById(workerId);
-    if (!worker) {
-      return NextResponse.json(
-        { success: false, message: "Worker not found" },
-        { status: 404 }
-      );
-    }
 
-    // Calculate old and new credit amounts
-    let oldCredit = 0;
-    if (oldStatus === "present") oldCredit = worker.wageAmount;
-    else if (oldStatus === "half") oldCredit = worker.wageAmount / 2;
+    let oldCredit = oldStatus === "present" ? worker.wageAmount :
+                    oldStatus === "half"    ? worker.wageAmount / 2 : 0;
 
-    let newCredit = 0;
-    if (newStatus.toLowerCase() === "present") newCredit = worker.wageAmount;
-    else if (newStatus.toLowerCase() === "half") newCredit = worker.wageAmount / 2;
+    let newCredit = newStatus.toLowerCase() === "present" ? worker.wageAmount :
+                    newStatus.toLowerCase() === "half"    ? worker.wageAmount / 2 : 0;
 
-    // Update dueSalary
     worker.dueSalary = worker.dueSalary - oldCredit + newCredit;
     await worker.save();
 
-    // Delete only today's salary transaction for this attendance
+    // Delete any salary txn created today (IST)
     await SalaryTransaction.deleteMany({
       workerId,
       note: { $regex: /^Attendance marked/ },
-      date: { $gte: today, $lt: tomorrow },
+      $expr: {
+        $eq: [
+          {
+            $dateToString: {
+              date: "$date",
+              format: "%Y-%m-%d",
+              timezone: "Asia/Kolkata",
+            },
+          },
+          todayIST,
+        ],
+      },
     });
 
-    // Create new salary transaction if amount > 0
     if (newCredit > 0) {
       await SalaryTransaction.create({
         ownerId,
@@ -126,8 +132,8 @@ export async function PUT(req) {
         type: "credit",
         amount: newCredit,
         note: `Attendance marked: ${newStatus}`,
-        oldBalance: Number(worker.dueSalary)-Number(newCredit),
-        newBalance: Number(worker.dueSalary)
+        oldBalance: Number(worker.dueSalary) - Number(newCredit),
+        newBalance: Number(worker.dueSalary),
       });
     }
 
