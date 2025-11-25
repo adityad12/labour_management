@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useSession } from 'next-auth/react';
+import { useTranslation } from 'react-i18next';
 
 export default function AddWorkerPage() {
   const [firstName, setFirstName] = useState('');
@@ -13,6 +14,7 @@ export default function AddWorkerPage() {
   const [hasBorrowed, setHasBorrowed] = useState(false); // New field
   const [borrowedAmount, setBorrowedAmount] = useState(0); // New field
   const [loading, setLoading] = useState(false);
+  const {t} = useTranslation(); 
 
   const { data: session, status } = useSession();
   const router = useRouter();
@@ -76,16 +78,16 @@ export default function AddWorkerPage() {
   };
 
   if (status === 'loading') return <p className="text-center text-black mt-20">Loading...</p>;
-  if (!session) return <p className="text-center text-black mt-20">Please log in to register a worker.</p>;
+  if (!session) return <p className="text-center text-black mt-20">{t("addWorker.loginRequired")}</p>;
 
   return (
     <form onSubmit={handleSubmit}>
       <div className="max-w-md mx-auto mt-20 p-8 border border-gray-300 rounded-lg shadow-md bg-white">
-        <h2 className="text-2xl font-semibold mb-6 text-center text-black">Register Worker</h2>
+        <h2 className="text-2xl font-semibold mb-6 text-center text-black"> {t("addWorker.title")}</h2>
 
         {/* First Name */}
         <div className="mb-4">
-          <label className="block text-sm font-medium text-black mb-1">First Name</label>
+          <label className="block text-sm font-medium text-black mb-1">{t("addWorker.firstName")}</label>
           <input
             className="w-full border border-gray-300 px-4 py-2 rounded text-black"
             value={firstName}
@@ -97,7 +99,7 @@ export default function AddWorkerPage() {
 
         {/* Last Name */}
         <div className="mb-4">
-          <label className="block text-sm font-medium text-black mb-1">Last Name</label>
+          <label className="block text-sm font-medium text-black mb-1">{t("addWorker.lastName")}</label>
           <input
             className="w-full border border-gray-300 px-4 py-2 rounded text-black"
             value={lastName}
@@ -110,7 +112,7 @@ export default function AddWorkerPage() {
         {/* Phone (optional now) */}
         <div className="mb-4">
           <label className="block text-sm font-medium text-black mb-1">
-            Phone Number <span className="text-gray-500">(optional)</span>
+            {t("addWorker.phoneNumber")} <span className="text-gray-500">({t("addWorker.optional")})</span>
           </label>
           <input
             className="w-full border border-gray-300 px-4 py-2 rounded text-black"
@@ -123,14 +125,15 @@ export default function AddWorkerPage() {
 
         {/* Wage Type */}
         <div className="mb-4">
-          <label className="block text-sm font-medium text-black mb-2">Wage Type</label>
+          <label className="block text-sm font-medium text-black mb-2">{t("addWorker.wageType")}</label>
           <div className="flex gap-4">
             <button
               type="button"
               onClick={() => setWageType('daily')}
               className={`w-1/2 py-3 px-4 rounded-lg shadow text-black text-lg font-semibold transition ${wageType === 'daily' ? 'bg-blue-500 text-white' : 'bg-white hover:bg-blue-500 hover:text-white'}`}
             >
-              Daily Wage
+              {t("addWorker.dailyWage")}
+
             </button>
           </div>
         </div>
@@ -138,7 +141,7 @@ export default function AddWorkerPage() {
         {/* Wage Amount */}
         <div className="mb-4">
           <label className="block text-sm font-medium text-black mb-1">
-            Wage Amount ({wageType === 'daily' ? '₹ per day' : '₹ per month'})
+            {t("addWorker.wageAmount")} ({wageType === 'daily' ? t("addWorker.perDay") : t("addWorker.perMonth")})
           </label>
           <input
             type="number"
@@ -152,28 +155,29 @@ export default function AddWorkerPage() {
 
         {/* Borrow Money */}
         <div className="mb-4">
-          <label className="block text-sm font-medium text-black mb-1">Has the worker already borrowed money?</label>
+          <label className="block text-sm font-medium text-black mb-1">{t("addWorker.borrowQuestion")}</label>
           <div className="flex gap-4 mb-2">
             <button
               type="button"
               onClick={() => setHasBorrowed(true)}
               className={`py-2 px-4 rounded ${hasBorrowed ? 'bg-blue-500 text-white' : 'bg-gray-200 text-black'}`}
             >
-              Yes
+              {t("addWorker.yes")}
+
             </button>
             <button
               type="button"
               onClick={() => { setHasBorrowed(false); setBorrowedAmount(0); }}
               className={`py-2 px-4 rounded ${!hasBorrowed ? 'bg-blue-500 text-white' : 'bg-gray-200 text-black'}`}
             >
-              No
+              {t("addWorker.no")}
             </button>
           </div>
           {hasBorrowed && (
             <input
               type="number"
               min="0"
-              placeholder="Enter borrowed amount"
+              placeholder={t("addWorker.enterBorrowedAmount")}
               className="w-full border border-gray-300 px-4 py-2 rounded text-black"
               value={borrowedAmount}
               onChange={(e) => setBorrowedAmount(e.target.value)}
@@ -189,7 +193,7 @@ export default function AddWorkerPage() {
           className="w-full bg-blue-700 text-white py-2 mt-4 rounded transition 
            hover:bg-blue-800 disabled:opacity-50 disabled:cursor-not-allowed"
         >
-          {loading ? "Registering Worker..." : "Register"}
+          {loading ? t("addWorker.registering") : t("addWorker.register")}
         </button>
       </div>
     </form>

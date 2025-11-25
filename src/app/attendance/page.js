@@ -10,6 +10,7 @@ import "swiper/css/pagination";
 import WeeklyAttendanceChart from "@/app/components/weeklyRadialCharts";
 import { useSession } from "next-auth/react";
 import { useRouter } from "next/navigation";
+import { useTranslation } from "react-i18next";
 
 export default function AttendancePage() {
   const [workers, setWorkers] = useState([]);
@@ -20,6 +21,10 @@ export default function AttendancePage() {
   const [loadingWorker, setLoadingWorker] = useState(null); // workerId being updated
   const { data: session, status } = useSession();
   const router = useRouter()
+  const {t} = useTranslation();
+
+
+  
 
   useEffect(() => {
       if (status === "unauthenticated") router.push("/owner/login");
@@ -119,6 +124,7 @@ export default function AttendancePage() {
       fetchWorkersAttendance();
     }
   };
+  
 
   if (loading)
     return <p className="text-center text-black mt-10">Loading workers...</p>;
@@ -129,13 +135,13 @@ export default function AttendancePage() {
     <div className="w-full flex flex-col items-center mt-10 px-4">
       {/* Header */}
       <div className="bg-blue-500 text-white rounded-xl p-4 shadow-lg w-full max-w-md text-center mb-6">
-        <h1 className="text-lg sm:text-xl font-semibold">Mark Attendance</h1>
+        <h1 className="text-lg sm:text-xl font-semibold">{t("attendance.title")}</h1>
         <p className="text-sm sm:text-base mt-1">{formattedDate}</p>
         <button
           onClick={() => setShowCards(!showCards)}
           className="mt-3 bg-white text-blue-500 px-4 py-2 rounded-lg shadow hover:bg-gray-100 transition"
         >
-          {showCards ? "Hide Attendance Cards" : "Mark Attendance"}
+          {showCards ? t("attendance.hideAttendanceCards"): t("attendance.markAttendance")}
         </button>
       </div>
 
@@ -170,7 +176,7 @@ export default function AttendancePage() {
                 <p className="text-black mb-2">{worker.phone}</p>
                 <p className="text-gray-700 font-medium mb-4">
                   {worker.wageType === "daily"
-                    ? `₹${worker.wageAmount}/day`
+                    ? `₹${worker.wageAmount}/${t("common.perDay")}`
                     : `₹${worker.wageAmount}/month`}
                 </p>
 
@@ -199,7 +205,7 @@ export default function AttendancePage() {
                   </div>
                 ) : attendance[worker._id] === "Not Marked Yet" ? (
                   <div className="flex flex-col sm:flex-row gap-3 justify-center items-center">
-                    {["Present", "Half", "Absent"].map((type) => {
+                    {["present", "half", "absent"].map((type) => {
                       let color =
                         type === "Present"
                           ? "green"
@@ -211,14 +217,14 @@ export default function AttendancePage() {
                           key={type}
                           onClick={() => markAttendance(worker._id, type)}
                           className={`${
-                            type === "Present"
+                            type === "present"
                               ? "bg-green-500 hover:bg-green-600"
-                              : type === "Absent"
+                              : type === "absent"
                               ? "bg-red-500 hover:bg-red-600"
                               : "bg-yellow-500 hover:bg-yellow-600"
                           } text-white rounded-lg px-6 py-2 text-sm sm:text-base`}
                         >
-                          {type === "Half" ? "Half Day" : type}
+                          {t(`attendance.${type}`)} 
                         </button>
                       );
                     })}
@@ -226,7 +232,7 @@ export default function AttendancePage() {
                 ) : null}
 
                 <p className="mt-4 text-gray-700 font-medium capitalize">
-                  Status: {attendance[worker._id] || "Not Marked Yet"}
+                  {t("attendance.status")}: {attendance[worker._id] || "Not Marked Yet"}
                 </p>
               </div>
             </SwiperSlide>
@@ -240,27 +246,27 @@ export default function AttendancePage() {
         href="/attendance/history"
         className="w-full text-center py-2 rounded-lg border border-blue-400 text-blue-600 hover:bg-blue-50 transition"
       >
-        Edit Today&apos;s Attendance
+         {t("attendance.editTodayAttendance")}
       </Link>
 
       <Link
         href="/attendance/past"
         className="w-full text-center py-2 rounded-lg border border-blue-400 text-blue-600 hover:bg-blue-50 transition"
       >
-        Mark Previous 5 Day&apos;s Attendance
+        {t("attendance.markPreviousDays")}
       </Link>
 
       <Link 
         href="/attendance/daily"
         className="w-full text-center py-2 rounded-lg border border-blue-400 text-blue-600 hover:bg-blue-50 transition"
       >
-        📅 View Attendance by Date
+        📅 {t("attendance.viewByDate")}
       </Link>
     </div>
 
 
       <h2 className="text-xl font-semibold mb-4 text-black mt-10 text-center">
-        Weekly Attendance Charts
+        {t("attendance.weeklyCharts")}
       </h2>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 mt-10">
         {workersAttendance?.workers?.map((worker) => (

@@ -5,6 +5,7 @@ import { PencilIcon, LockClosedIcon } from "@heroicons/react/24/outline";
 import { toast } from "react-hot-toast";
 import { useSession } from "next-auth/react";
 import { useRouter } from "next/navigation";
+import { useTranslation } from "react-i18next";
 
 export default function AttendancePage() {
   const [workers, setWorkers] = useState([]);
@@ -13,6 +14,7 @@ export default function AttendancePage() {
   const [selectingWorker, setSelectingWorker] = useState(false);
   const { data: session, status } = useSession();
   const router = useRouter();
+  const {t} = useTranslation();
 
   useEffect(() => {
       if (status === "unauthenticated") router.push("/owner/login");
@@ -78,7 +80,7 @@ export default function AttendancePage() {
       
       <div className="flex items-center justify-between mb-6">
         <h1 className="text-xl text-black font-bold">
-          Attendance History (Today)
+         {t("attendance.attendanceHistoryToday")}
         </h1>
 
         <div className="flex items-center gap-3">
@@ -97,7 +99,7 @@ export default function AttendancePage() {
             className="flex items-center gap-1 text-gray-600 hover:text-gray-800"
             onClick={() => router.push("/attendance")}
           >
-            <span className="text-sm">Back</span>
+            <span className="text-sm">{t("common.back")}</span>
           </button>
 
           {/* Edit Button */}
@@ -109,7 +111,7 @@ export default function AttendancePage() {
       {/* Select worker message */}
       {selectingWorker && !editingWorker && (
         <p className="mb-4 text-black font-medium">
-          Select the worker whose attendance you want to edit:
+          {t("attendance.selectWorkerToEditAttendance")}:
         </p>
       )}
 
@@ -129,7 +131,7 @@ export default function AttendancePage() {
               {worker.firstName} {worker.lastName}
             </p>
             <p className="text-gray-700">
-              Status:{" "}
+              {t("attendance.status")}:{" "}
               {worker.attendanceStatus.charAt(0).toUpperCase() +
                 worker.attendanceStatus.slice(1)}
             </p>
@@ -138,32 +140,31 @@ export default function AttendancePage() {
             {worker.locked && (
               <div className="flex items-center gap-1 text-red-500 font-medium mt-2">
                 <LockClosedIcon className="w-4 h-4" />
-                Locked (Payout Done)
+                {t("attendance.lockedPayoutDone")}
               </div>
             )}
 
             {/* Attendance buttons only if editing this worker AND not locked */}
             {editingWorker?._id === worker._id && !worker.locked && (
-              <div className="mt-3 flex gap-2">
-                {["present", "half", "absent"].map((status) => (
-                  <button
-                    key={status}
-                    className={`px-4 py-2 rounded text-white ${
-                      status === "present"
-                        ? "bg-green-500 hover:bg-green-600"
-                        : status === "half"
-                        ? "bg-yellow-500 hover:bg-yellow-600"
-                        : "bg-red-500 hover:bg-red-600"
-                    }`}
-                    onClick={() => handleEditAttendance(worker._id, status)}
-                  >
-                    {status === "half"
-                      ? "Half Day"
-                      : status.charAt(0).toUpperCase() + status.slice(1)}
-                  </button>
-                ))}
-              </div>
-            )}
+            <div className="mt-3 flex gap-2">
+              {["present", "half", "absent"].map((status) => (
+                <button
+                  key={status}
+                  className={`px-4 py-2 rounded text-white ${
+                    status === "present"
+                      ? "bg-green-500 hover:bg-green-600"
+                      : status === "half"
+                      ? "bg-yellow-500 hover:bg-yellow-600"
+                      : "bg-red-500 hover:bg-red-600"
+                  }`}
+                  onClick={() => handleEditAttendance(worker._id, status)}
+                >
+                  {t(`attendance.${status}`)}
+                </button>
+              ))}
+            </div>
+          )}
+
           </div>
         ))}
       </div>

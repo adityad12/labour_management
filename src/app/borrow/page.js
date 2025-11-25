@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import { ArrowRightIcon, ArrowLeftIcon } from "@heroicons/react/24/solid";
 import { useSession } from "next-auth/react";
 import { useRouter } from "next/navigation";
+import { useTranslation } from "react-i18next";
 
 export default function BorrowRepayForm() {
   const [workers, setWorkers] = useState([]);
@@ -14,6 +15,7 @@ export default function BorrowRepayForm() {
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState("");
   const [currentBorrowed, setCurrentBorrowed] = useState(null);
+  const{t} = useTranslation();  
 
   const router = useRouter();
   const { data: session, status } = useSession();
@@ -156,7 +158,7 @@ export default function BorrowRepayForm() {
               mode === "borrow" ? "border-b-2 border-blue-500 font-semibold" : ""
             }`}
           >
-            Borrow
+            {t("borrow.title")}
           </button>
           <button
             onClick={() => setMode("repay")}
@@ -164,7 +166,7 @@ export default function BorrowRepayForm() {
               mode === "repay" ? "border-b-2 border-blue-500 font-semibold" : ""
             }`}
           >
-            Repay
+            {t("borrow.repay")}
           </button>
         </div>
 
@@ -172,7 +174,7 @@ export default function BorrowRepayForm() {
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="flex flex-row items-center space-x-2">
             <h1 className="w-1/2 border text-black border-black px-3 py-1.5 rounded-lg flex items-center justify-center">
-              Owner
+              {t("borrow.owner")}
             </h1>
             {mode === "borrow" ? (
               <ArrowRightIcon className="w-6 h-6 text-black" />
@@ -190,7 +192,7 @@ export default function BorrowRepayForm() {
                 value={selectedWorker}
                 onChange={(e) => setSelectedWorker(e.target.value)}
               >
-                <option value="">Select Worker</option>
+                <option value="">{t("borrow.selectWorker")}</option>
                 {workers.map((w) => (
                   <option key={w._id} value={w._id}>
                     {w.firstName} {w.lastName}
@@ -203,12 +205,12 @@ export default function BorrowRepayForm() {
           {selectedWorker && (
             <>
               {loadingBorrowed ? (
-                <p className="text-sm text-gray-700 text-center">Checking borrowed amount...</p>
+                <p className="text-sm text-gray-700 text-center">{t("payout.checkingBorrowedAmount")}...</p>
               ) : borrowedError ? (
                 <p className="text-sm text-red-600 text-center">{borrowedError}</p>
               ) : currentBorrowed !== null ? (
                 <p className="text-sm text-gray-700 text-center">
-                  Current Borrowed Amount:{" "}
+                  {t("payout.currentBorrowedAmount")}:{" "}
                   <span className="font-semibold">
                     ₹{currentBorrowed.toLocaleString("en-IN")}
                   </span>
@@ -220,7 +222,7 @@ export default function BorrowRepayForm() {
           {/* Amount Input */}
           <input
             type="number"
-            placeholder="Enter Amount"
+            placeholder={t("borrow.enterAmount")}
             className="w-full border text-black rounded-lg px-3 py-2"
             value={amount}
             onChange={(e) => setAmount(e.target.value)}
@@ -230,7 +232,7 @@ export default function BorrowRepayForm() {
           {mode === "borrow" && (
             <input
               type="text"
-              placeholder="Enter reason"
+              placeholder={t("borrow.enterReason")}
               className="w-full border text-black rounded-lg px-3 py-2"
               value={reason}
               onChange={(e) => setReason(e.target.value)}
@@ -243,7 +245,7 @@ export default function BorrowRepayForm() {
             className="w-full bg-blue-500 text-white py-2 rounded-lg hover:bg-blue-600 disabled:opacity-50 disabled:cursor-not-allowed"
             disabled={loading}
           >
-            {loading ? "Processing..." : "Submit"}
+            {loading ? t("borrow.processing") : t("borrow.submit")}
           </button>
         </form>
 
@@ -253,7 +255,7 @@ export default function BorrowRepayForm() {
       {/* GLOBAL Recent Activity */}
       <div className="max-w-xl mx-auto mt-10 border rounded-xl border-black shadow-lg p-6">
         <div className="flex justify-between items-center mb-2">
-          <h2 className="text-lg text-black font-semibold">Recent Borrow Transactions</h2>
+          <h2 className="text-lg text-black font-semibold">{t("borrow.recentBorrowTransactions")}</h2>
           <select
             value={limit}
             onChange={(e) =>
@@ -274,7 +276,7 @@ export default function BorrowRepayForm() {
         ) : transactionsError ? (
           <p className="text-sm text-red-600 text-center">{transactionsError}</p>
         ) : transactions.length === 0 ? (
-          <p className="text-sm text-gray-600 text-center">No activities yet</p>
+          <p className="text-sm text-gray-600 text-center">{t("common.noActivity")}</p>
         ) : (
           <ul className="divide-y border rounded-lg">
             {transactions.map((t) => {

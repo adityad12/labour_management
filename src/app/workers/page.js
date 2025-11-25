@@ -4,17 +4,18 @@ import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
 import { PencilIcon, TrashIcon, PlusIcon } from "@heroicons/react/24/solid";
 import ActionButton from "@/app/components/ActionButton";
+import { useTranslation } from "react-i18next";
 
 export default function Workers() {
   const [workers, setWorkers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [actionMode, setActionMode] = useState("detail"); // "edit" | "delete" | "detail"
-  const [borrowedAmounts, setBorrowedAmounts] = useState({});
   const [loadingWorker, setLoadingWorker] = useState(null); // currently loading worker
   const [globalDeleting, setGlobalDeleting] = useState(false); // 🔥 new state for delete overlay
   const router = useRouter();
   const { data: session, status } = useSession();
+  const {t} = useTranslation();
 
   // Redirect if unauthenticated
   useEffect(() => {
@@ -40,27 +41,14 @@ export default function Workers() {
     }
   }, [status]);
 
-  // Fetch borrowed amounts
-  useEffect(() => {
-    async function fetchBorrowedAmounts() {
-      try {
-        const res = await fetch("/api/workers/borrow-transactions");
-        const data = await res.json();
-        if (data.success) setBorrowedAmounts(data.borrowed);
-      } catch (err) {
-        console.error("Failed to fetch borrowed amounts:", err);
-      }
-    }
-    if (workers.length) fetchBorrowedAmounts();
-  }, [workers]);
 
   const handleEditWorker = (id) => {
     setLoadingWorker(id);
     router.push(`/workers/edit/${id}`);
   };
 
-  const handleDeleteWorker = async (id) => {
-    if (!confirm("Are you sure you want to delete this worker?")) return;
+  const handleDeleteWorker = async (id) => {  
+    if (!confirm(t("workers.deleteConfirm"))) return;
 
     try {
       setGlobalDeleting(true); // 🔥 show overlay
@@ -71,7 +59,7 @@ export default function Workers() {
 
       if (res.ok && data.success) {
         setWorkers(workers.filter((w) => w._id !== id));
-        alert("Worker archived and deleted successfully!");
+        alert(t("workers.archivedAndDeleted"));
       } else {
         alert(data.message || "Failed to archive and delete worker");
       }
@@ -105,7 +93,7 @@ export default function Workers() {
         <>
           {/* Heading with global buttons */}
           <div className="flex items-center justify-between mb-4 flex-wrap">
-            <h1 className="text-2xl font-bold text-black flex-shrink">Workers List :</h1>
+            <h1 className="text-2xl font-bold text-black flex-shrink">{t("workers.workerList")}</h1>
             <div className="flex gap-2 mt-2 sm:mt-0">
               <button
                 onClick={() => router.push("/workers/add")}
@@ -142,8 +130,8 @@ export default function Workers() {
               }`}
             >
               {actionMode === "edit"
-                ? "✏️ Click a worker to edit"
-                : "🗑️ Click a worker to delete"}
+                ? t("workers.clickToEdit")
+                : t("workers.clickToDelete")}
             </p>
           )}
 
@@ -173,10 +161,10 @@ export default function Workers() {
                       : `₹${worker.wageAmount}/month`}
                   </div>
                   <div className="text-l text-black">
-                    Salary Due: ₹{worker.dueSalary ?? 0}
+                    {t("workers.dueSalary")}: ₹{worker.dueSalary ?? 0}
                   </div>
                   <div className="text-l text-black">
-                    Borrowed: ₹{borrowedAmounts[worker._id] ?? 0}
+                    {t("workers.borrowed")}: ₹{worker.borrowedAmount ?? 0}
                   </div>
                 </div>
 

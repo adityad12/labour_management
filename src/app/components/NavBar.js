@@ -5,19 +5,38 @@ import { useSession, signOut } from "next-auth/react";
 import { useState, useEffect, useRef } from "react";
 import NavLinks from "@/app/components/NavLinks";
 import { usePathname, useRouter } from "next/navigation";
+import i18n from "@/app/i18n";
+import { useTranslation } from "react-i18next";
 
 export default function Navbar() {
+  const { t } = useTranslation();
   const [isOpen, setIsOpen] = useState(false);
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [showLang, setShowLang] = useState(false);
+  const [showLangDesktop, setShowLangDesktop] = useState(false);
 
   const { data: session, status } = useSession();
   const pathname = usePathname();
   const router = useRouter();
   const dropdownRef = useRef(null);
+
+  const changeLang = (lang) => {
+  i18n.changeLanguage(lang);
+  localStorage.setItem("language", lang);
+
+  // Collapse ALL menus
+  setShowLang(false);
+  setShowLangDesktop(false);
+  setDropdownOpen(false);
+  setShowSettings(false);
+  setIsOpen(false); // ⭐ closes entire mobile navbar
+};
+
+
 
   const handleLogout = async () => {
     setShowConfirm(false);
@@ -95,14 +114,20 @@ export default function Navbar() {
       {!session ? (
         <header className="flex justify-between items-center px-6 py-4 shadow-md bg-white print:hidden">
           <Link href="/dashboard" className="text-2xl font-bold text-blue-700">
-            FarmEasy
+            {t("appName")}
           </Link>
           <div className="space-x-4">
+            <button
+              onClick={() => changeLang(i18n.language === "en" ? "hi" : "en")}
+              className="px-3 py-1 text-white bg-blue-400 rounded"
+            >
+              {i18n.language === "en" ? "हिन्दी" : "English"}
+            </button>
             <Link href="/owner/login" className="text-blue-700 font-medium">
-              Login
+              {t("navbar.login")}
             </Link>
             <Link href="/owner/register" className="text-blue-700 font-medium">
-              Register
+              {t("navbar.register")}
             </Link>
           </div>
         </header>
@@ -111,7 +136,7 @@ export default function Navbar() {
           <div className="flex justify-between items-center">
             {/* Brand */}
             <Link href="/dashboard" className="text-2xl font-bold text-blue-700">
-              FarmEasy
+              {t("appName")}
             </Link>
 
             {/* Desktop Menu */}
@@ -148,26 +173,68 @@ export default function Navbar() {
                         onClick={handleEditDetails}
                         className="w-full text-left px-4 py-2 text-black hover:bg-gray-100 transition duration-150"
                       >
-                        Edit Account Details
+                        {t("navbar.editAccount")}
                       </button>
+                      {/* ⭐ LANGUAGE DROPDOWN FOR DESKTOP */}
+                      <div className="border-t border-gray-200"></div>
+
+                      <button
+                        onClick={() => setShowLangDesktop(!showLangDesktop)}
+                        className="w-full text-left px-4 py-2 text-black flex justify-between items-center hover:bg-gray-100"
+                      >
+                        Language
+                        <span>{showLangDesktop ? "▲" : "▼"}</span>
+                      </button>
+
+                      {showLangDesktop && (
+                        <div className="flex flex-col ml-4 mb-2">
+                          <button
+                            onClick={() => changeLang("en")}
+                            className={`w-full text-black text-left px-2 py-1 rounded 
+                            ${i18n.language === "en" ? "bg-blue-200 font-semibold" : ""}`}
+                          >
+                            English
+                          </button>
+
+                          <button
+                            onClick={() => changeLang("hi")}
+                            className={`w-full text-black text-left px-2 py-1 rounded 
+                            ${i18n.language === "hi" ? "bg-blue-200 font-semibold" : ""}`}
+                          >
+                            हिन्दी
+                          </button>
+
+                          <button
+                            onClick={() => changeLang("mr")}
+                            className={`w-full text-black text-left px-2 py-1 rounded 
+                            ${i18n.language === "mr" ? "bg-blue-200 font-semibold" : ""}`}
+                          >
+                            मराठी
+                          </button>
+
+                        </div>
+                      )}
+
+                      <div className="border-t border-gray-200"></div>
+
                       <Link
                         href="/archive"
                         className="block px-4 py-2 text-black hover:bg-gray-100 transition duration-150"
                         onClick={() => setDropdownOpen(false)}
                       >
-                        Archive
+                        {t("navbar.archive")}
                       </Link>
                       <button
                         onClick={handleChangePassword}
                         className="w-full text-left px-4 py-2 text-black hover:bg-gray-100 transition duration-150"
                       >
-                        Change Password
+                        {t("navbar.changePassword")}
                       </button>
                       <button
                         onClick={() => setShowDeleteConfirm(true)}
                         className="w-full text-left px-4 py-2 text-red-600 hover:bg-red-100 transition duration-150"
                       >
-                        Delete Account
+                        {t("navbar.deleteAccount")}
                       </button>
                     </div>
                   )}
@@ -178,7 +245,7 @@ export default function Navbar() {
                   onClick={() => setShowConfirm(true)}
                   className="px-3 py-2 bg-red-600 text-white rounded hover:bg-red-700 transition"
                 >
-                  Logout
+                  {t("navbar.logout")}
                 </button>
               </div>
             </div>
@@ -230,7 +297,7 @@ export default function Navbar() {
                   onClick={() => setShowSettings(!showSettings)}
                   className="flex justify-between items-center text-lg text-black hover:text-blue-700"
                 >
-                  More Settings
+                  {t("navbar.moreSettings")}
                   <span className="ml-2">{showSettings ? "▲" : "▼"}</span>
                 </button>
 
@@ -240,26 +307,67 @@ export default function Navbar() {
                       onClick={handleEditDetails}
                       className="text-black hover:text-blue-700 text-left"
                     >
-                      Edit Account Details
+                      {t("navbar.editAccount")}
                     </button>
+
+                    
                     <Link
                       href="/archive"
                       className="text-black hover:text-blue-700"
                       onClick={() => setDropdownOpen(false)}
                     >
-                      Archive
+                      {t("navbar.archive")}
                     </Link>
                     <button
                       onClick={handleChangePassword}
                       className="text-black hover:text-blue-700 text-left"
                     >
-                      Change Password
+                      {t("navbar.changePassword")}
                     </button>
                     <button
                       onClick={() => setShowDeleteConfirm(true)}
                       className="text-red-600 text-left"
                     >
-                      Delete Account
+                      {t("navbar.deleteAccount")}
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              <div className="mt-4">
+                <button
+                  onClick={() => setShowLang(!showLang)}
+                  className="w-full flex justify-between items-center text-lg text-black hover:text-blue-700"
+                >
+                  <span>Language</span>
+                  <span>{showLang ? "▲" : "▼"}</span>
+                </button>
+
+
+                {showLang && (
+                  <div className="ml-4 mt-2 flex flex-col gap-2">
+                    <button
+                      onClick={() => changeLang("en")}
+                      className={`text-left px-2 py-1 rounded 
+                      ${i18n.language === "en" ? "bg-blue-200 font-semibold" : ""}`}
+                    >
+                      English
+                    </button>
+
+                    <button
+                      onClick={() => changeLang("hi")}
+                      className={`text-left px-2 py-1 rounded 
+                      ${i18n.language === "hi" ? "bg-blue-200 font-semibold" : ""}`}
+                    >
+                      हिन्दी
+                    </button>
+
+                    <button
+                      onClick={() => changeLang("mr")}
+                      className={`text-left px-2 py-1 rounded 
+                      ${i18n.language === "mr" ? "bg-blue-200 font-semibold" : ""}`}
+                    >
+                      मराठी
                     </button>
                   </div>
                 )}
@@ -269,7 +377,7 @@ export default function Navbar() {
                 onClick={() => setShowConfirm(true)}
                 className="px-3 py-1 bg-red-600 text-white rounded hover:bg-red-700 transition mt-3"
               >
-                Logout
+                {t("navbar.logout")}
               </button>
             </nav>
           )}
@@ -287,19 +395,19 @@ export default function Navbar() {
       {showConfirm && (
         <div className="fixed inset-0 flex items-center justify-center bg-black/40 z-[9999]">
           <div className="bg-white p-6 rounded shadow-lg max-w-sm text-center">
-            <p className="mb-4 text-black">Are you sure you want to log out?</p>
+            <p className="mb-4 text-black">{t("auth.logoutConfirm")}</p>
             <div className="flex justify-around">
               <button
                 className="bg-green-600 text-white px-4 py-2 rounded"
                 onClick={handleLogout}
               >
-                Yes
+                {t("common.yes")}
               </button>
               <button
                 className="bg-red-600 text-white px-4 py-2 rounded"
                 onClick={() => setShowConfirm(false)}
               >
-                No
+                {t("common.no")}
               </button>
             </div>
           </div>

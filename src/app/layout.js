@@ -4,6 +4,7 @@ import Navbar from "@/app/components/NavBar";
 import SessionProvider from "@/app/providers/SessionProvider";
 import { Toaster } from "react-hot-toast";
 import AttendanceCheck from "./components/AttendanceCheck";
+import I18nProvider from "./I18nProvider";   // ⭐ NEW
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -16,23 +17,25 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata = {
-  title: 'Labour Management App',
-  description: 'Track worker attendance, payouts, and ledger',
+  title: "Labour Management App",
+  description: "Track worker attendance, payouts, and ledger",
 };
 
 export default function RootLayout({ children }) {
   return (
     <html lang="en">
       <body className="bg-white text-black">
-        <SessionProvider>
-          <Navbar />
-          <main className="p-6">{children}</main>
-          <Toaster position="top-right" reverseOrder={false} />
-          <AttendanceCheck />
-        </SessionProvider>
+        {/* ⭐ translations wrapped here */}
+        <I18nProvider>
+          <SessionProvider>
+            <Navbar />
+            <main className="p-6">{children}</main>
+            <Toaster position="top-right" reverseOrder={false} />
+            <AttendanceCheck />
+          </SessionProvider>
+        </I18nProvider>
       </body>
     </html>
   );
 }
-
-
+  

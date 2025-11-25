@@ -3,8 +3,9 @@
 import { useState, useEffect } from "react";
 import { useSession } from "next-auth/react";
 import { useRouter } from "next/navigation";
-
+import { useTranslation } from "react-i18next";
 export default function OwnerProfile() {
+  const {t} = useTranslation();
   const router = useRouter();
   const { data: session, status } = useSession();
   const [user, setUser] = useState(null);
@@ -90,26 +91,27 @@ export default function OwnerProfile() {
 
   return (
     <div className="max-w-md mx-auto mt-10 text-black p-6 bg-white shadow rounded-2xl">
-      <h1 className="text-xl text-black font-bold mb-4">Edit Owner Details</h1>
+      <h1 className="text-xl text-black font-bold mb-4">{t("owner.editDetails")}
+</h1>
       <form onSubmit={handleSubmit} className="space-y-4">
         <input
           name="firstName"
           value={form.firstName}
           onChange={handleChange}
-          placeholder="First Name"
+          placeholder={t("owner.firstName")}
           className="w-full p-2 border rounded"
         />
         <input
           name="lastName"
           value={form.lastName}
           onChange={handleChange}
-          placeholder="Last Name"
+          placeholder={t("owner.lastName")}
           className="w-full p-2 border rounded"
         />
         <input
           name="email"
           value={form.email}
-          placeholder="Email"
+          placeholder={t("owner.email")}
           className="w-full p-2 border rounded bg-gray-100 cursor-not-allowed"
           disabled
         />
@@ -117,14 +119,14 @@ export default function OwnerProfile() {
           name="organisation"
           value={form.organisation}
           onChange={handleChange}
-          placeholder="Organisation (Optional)"
+          placeholder={`${t("owner.organisation")} (${t("owner.optional")})`}
           className="w-full p-2 border rounded"
         />
         <input
           name="phone"
           value={form.phone}
           onChange={handleChange}
-          placeholder="Phone"
+          placeholder={t("owner.phone")}
           className="w-full p-2 border rounded"
         />
 
@@ -136,7 +138,7 @@ export default function OwnerProfile() {
               type="password"
               value={form.password}
               onChange={handleChange}
-              placeholder="Set Password"
+              placeholder={t("owner.setPassword")}
               className="w-full placeholder-black p-2 border rounded"
             />
             <input
@@ -144,7 +146,7 @@ export default function OwnerProfile() {
               type="password"
               value={form.confirmPassword}
               onChange={handleChange}
-              placeholder="Re-enter Password"
+              placeholder={t("owner.reEnterPassword")}
               className="w-full placeholder-black p-2 border rounded"
             />
           </>
@@ -155,7 +157,7 @@ export default function OwnerProfile() {
           disabled={loading}
           className="w-full bg-blue-600 text-white p-2 rounded hover:bg-blue-700 transition disabled:opacity-50 disabled:cursor-not-allowed"
         >
-          {loading ? "Saving..." : "Save Changes"}
+          {loading ? t("common.saving") : t("owner.saveChanges") }
         </button>
       </form>
     </div>

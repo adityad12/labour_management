@@ -3,17 +3,20 @@
 import React from 'react';
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useTranslation } from "react-i18next";
 
 export default function NavLinks({ onNavClick, mobile = false, closeMenu }) {
   const router = useRouter();
+  const { t } = useTranslation();
 
   const handleClick = (e, href) => {
     e.preventDefault();
+
     if (onNavClick) onNavClick(href);
     else router.push(href);
 
     if (mobile && closeMenu) {
-      closeMenu(); // ✅ close mobile menu after clicking
+      closeMenu(); // Close mobile menu
     }
   };
 
@@ -24,22 +27,27 @@ export default function NavLinks({ onNavClick, mobile = false, closeMenu }) {
   return (
     <>
       <Link href="/dashboard" onClick={(e) => handleClick(e, "/dashboard")} className={baseClasses}>
-        Dashboard
+        {t("navlinks.dashboard")}
       </Link>
+
       <Link href="/workers" onClick={(e) => handleClick(e, "/workers")} className={baseClasses}>
-        Workers
+        {t("navlinks.workers")}
       </Link>
+
       <Link href="/attendance" onClick={(e) => handleClick(e, "/attendance")} className={baseClasses}>
-        Attendance
+        {t("navlinks.attendance")}
       </Link>
+
       <Link href="/payouts" onClick={(e) => handleClick(e, "/payouts")} className={baseClasses}>
-        Payouts
+        {t("navlinks.payouts")}
       </Link>
+
       <Link href="/borrow" onClick={(e) => handleClick(e, "/borrow")} className={baseClasses}>
-        Borrow
+        {t("navlinks.borrow")}
       </Link>
+
       <Link href="/ledger" onClick={(e) => handleClick(e, "/ledger")} className={baseClasses}>
-        Ledger
+        {t("navlinks.ledger")}
       </Link>
     </>
   );

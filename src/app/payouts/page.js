@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import { useSession } from "next-auth/react";
 import { useRouter } from "next/navigation";
-import { model } from "mongoose";
+import { useTranslation } from "react-i18next";
 
 export default function SalaryPage() {
   const [workers, setWorkers] = useState([]);
@@ -17,6 +17,8 @@ export default function SalaryPage() {
   const [todaysAttendance, setTodaysAttendance] = useState([]);
   const [loading, setLoading] = useState(false);
   const [mode, setMode] = useState("salary")
+
+  const{t} = useTranslation();
 
   const [loadingWorkers, setLoadingWorkers] = useState(true);
   const [workersError, setWorkersError] = useState("");
@@ -235,7 +237,7 @@ useEffect(() => {
     <div className="max-w-2xl mx-auto p-6">
       {/* Pay Salary */}
       <div className="p-6 bg-white shadow rounded-lg mb-8">
-        <h1 className="text-xl font-bold mb-4 text-black">Pay Salary</h1>
+        <h1 className="text-xl font-bold mb-4 text-black">{t("payout.title")}</h1>
         <form onSubmit={mode === "repay" ? handleRepay : handlePay} className="space-y-4">
           {loadingWorkers ? (
             <p className="text-black">Loading workers...</p>
@@ -248,7 +250,7 @@ useEffect(() => {
               className="w-full border border-gray-400 p-2 rounded text-black"
               required
             >
-              <option value="">Select Worker</option>
+              <option value="">{t("borrow.selectWorker")}</option>
               {workers.map((w) => (
                 <option key={w._id} value={w._id}>
                   {w.firstName} {w.lastName}
@@ -258,23 +260,23 @@ useEffect(() => {
           )}
 
           {loadingDue ? (
-            <p className="text-black">Checking due payment...</p>
+            <p className="text-black">{t("payout.checkingDue")}...</p>
           ) : dueError ? (
             <p className="text-red-600">{dueError}</p>
           ) : duePayment !== null ? (
             <div className="w-full p-2 border border-gray-300 rounded bg-gray-100 text-black">
-              <span className="font-semibold">Due Payment: </span>₹{duePayment}
+              <span className="font-semibold">{t("payout.duePayment")}: </span>₹{duePayment}
             </div>
           ) : null}
 
           {mode === "repay" && (
             loadingDue ? (
-              <p className="text-black">Checking Borrowed Amount...</p>
+              <p className="text-black">{t("payout.currentBorrowedAmount")}...</p>
             ) : dueError ? (
               <p className="text-red-600">{dueError}</p>
             ) : duePayment !== null ? (
               <div className="w-full p-2 border border-gray-300 rounded bg-gray-100 text-black">
-                <span className="font-semibold">Due Loan: </span>₹{dueBorrow}
+                <span className="font-semibold">{t("payout.dueLoan")}: </span>₹{dueBorrow}
               </div>
             ) : null
           )}
@@ -283,7 +285,7 @@ useEffect(() => {
             <div className="flex space-x-2">
               <input
                 type="number"
-                placeholder="Amount"
+                placeholder={t("payout.amount")}
                 value={amount}
                 onChange={(e) => setAmount(e.target.value)}
                 className="flex-1 border border-gray-400 p-2 rounded text-black"
@@ -302,7 +304,7 @@ useEffect(() => {
           ) : (
             <input
               type="number"
-              placeholder="Amount"
+              placeholder={t("common.amount")}
               value={amount}
               onChange={(e) => setAmount(e.target.value)}
               className="w-full border border-gray-400 p-2 rounded text-black"
@@ -318,7 +320,14 @@ useEffect(() => {
             className={`w-full  text-white p-2 rounded-lg transition 
                        disabled:opacity-50 disabled:cursor-not-allowed
                        ${mode === "repay" ? "bg-blue-600 hover:bg-blue-700" : "bg-green-600 hover:bg-green-700"}`}
-          >{mode === "salary" ? loading ? "Paying..." : "Pay Salary" : loading ? "Repaying..." : "Repay Borrowed Money"}
+          >{mode === "salary"
+          ? loading
+            ? t("payout.paying")
+            : t("payout.paySalary")
+          : loading
+            ? t("payout.repaying")
+            : t("payout.repayBorrowedMoney")}
+
             
           </button>
         </form>
@@ -334,7 +343,8 @@ useEffect(() => {
       disabled:opacity-50 disabled:cursor-not-allowed
       ${mode === "salary" ? "bg-blue-600 hover:bg-blue-700" : "bg-green-600 hover:bg-green-700"}`}
   >
-    {mode === "salary" ? "Repay" : "Pay Salary"}
+    {mode === "salary" ? t("payout.repay") : t("payout.paySalary")}
+
   </button>
 </div>
 
@@ -344,7 +354,7 @@ useEffect(() => {
       {/* Recent Activity */}
       <div className="p-6 bg-white shadow rounded-lg">
         <div className="flex items-center justify-between mb-4">
-          <h2 className="text-lg font-semibold text-black">Recent Salary Transactions</h2>
+          <h2 className="text-lg font-semibold text-black">{t("payout.recentSalaryTransactions")}</h2>
           <select
             value={limit}
             onChange={(e) =>
@@ -365,7 +375,7 @@ useEffect(() => {
         ) : activitiesError ? (
           <p className="text-center text-red-600">{activitiesError}</p>
         ) : activities.length === 0 ? (
-          <p className="text-center text-gray-500">No recent activity</p>
+          <p className="text-center text-gray-500">{t("common.noActivity")}</p>
         ) : (
           <ul className="bg-white text-black border border-black shadow rounded-lg divide-y">
             {activities.map((a) => (
@@ -399,20 +409,20 @@ useEffect(() => {
         <div className="fixed inset-0 flex items-center justify-center z-50">
           <div className="bg-white p-6 rounded-lg shadow-xl max-w-sm text-center">
             <p className="mb-4 text-black">
-              Worker’s remaining due will be less than a daily wage. Proceed and lock attendance for this day?
+              {t("payout.remainingDueWarning")}
             </p>
             <div className="flex justify-around">
               <button
                 className="bg-green-600 text-white px-4 py-2 rounded"
                 onClick={() => proceedPayment(pendingPaymentAmount)}
               >
-                Yes
+                {t("common.yes")}
               </button>
               <button
                 className="bg-red-600 text-white px-4 py-2 rounded"
                 onClick={() => setShowWarning(false)}
               >
-                No
+                {t("common.no")}
               </button>
             </div>
           </div>

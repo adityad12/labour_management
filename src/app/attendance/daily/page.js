@@ -5,6 +5,7 @@ import Calendar from "react-calendar";
 import "react-calendar/dist/Calendar.css";
 import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
+import { useTranslation } from "react-i18next";
 
 export default function DailyAttendancePage() {
   const [selectedDate, setSelectedDate] = useState(new Date());
@@ -15,6 +16,7 @@ export default function DailyAttendancePage() {
   const [absentWorkers, setAbsentWorkers] = useState([]);
   const { data: session, status } = useSession();
   const router = useRouter();
+  const{t} = useTranslation();
 
   // Redirect if not logged in
   useEffect(() => {
@@ -77,8 +79,8 @@ export default function DailyAttendancePage() {
 
   return (
     <div className="w-full flex flex-col items-center mt-10 px-4 mb-20">
-      <h1 className="text-2xl font-semibold text-blue-600 mb-6 text-center">
-        Daily Attendance Tracker
+      <h1 className="text-2xl font-semibold text-black mb-6 text-center">
+        {t("attendance.dailyTracker")}
       </h1>
       
       <div className="w-full flex justify-end">
@@ -86,12 +88,12 @@ export default function DailyAttendancePage() {
           onClick={() => router.push("/attendance")}
           className="text-sm text-gray-600 hover:text-gray-800 underline"
         >
-          Back
+          {t("common.back")}
         </button>
       </div>
 
       <p className="text-black text-sm mt-4">
-        Select a date to view attendance for that day
+        {t("attendance.selectDate")}
       </p>
 
       {/* Calendar */}
@@ -124,7 +126,7 @@ export default function DailyAttendancePage() {
       </div>
 
       <p className="mt-6 text-lg font-medium text-gray-700">
-        Attendance for:{" "}
+        {t("attendance.attendanceFor")}:{" "}
         <span className="text-blue-600 font-semibold">
           {selectedDate.toLocaleDateString("en-IN", {
             weekday: "long",
@@ -142,11 +144,12 @@ export default function DailyAttendancePage() {
         {/* Present */}
         <div className="bg-white shadow-md rounded-lg border border-green-300 p-4">
           <h2 className="text-lg font-semibold text-center text-green-600 mb-3">
-            Present ({presentWorkers.length})
+            {t("attendance.present")} ({presentWorkers.length})
           </h2>
 
           {presentWorkers.length === 0 ? (
-            <p className="text-black text-center">No workers present.</p>
+            <p className="text-black text-center">{t("attendance.noWorkersPresent")}
+</p>
           ) : (
             <ul className="space-y-2 text-center">
               {presentWorkers.map((w) => (
@@ -161,11 +164,12 @@ export default function DailyAttendancePage() {
         {/* Half Day */}
         <div className="bg-white shadow-md rounded-lg border border-yellow-300 p-4">
           <h2 className="text-lg font-semibold text-center text-yellow-600 mb-3">
-            Half Day ({halfWorkers.length})
+            {t("attendance.half")} ({halfWorkers.length})
           </h2>
 
           {halfWorkers.length === 0 ? (
-            <p className="text-black text-center">No half day workers.</p>
+            <p className="text-black text-center">{t("attendance.noHalfDayWorkers")}
+</p>
           ) : (
             <ul className="space-y-2 text-center">
               {halfWorkers.map((w) => (
@@ -180,11 +184,12 @@ export default function DailyAttendancePage() {
         {/* Absent */}
         <div className="bg-white shadow-md rounded-lg border border-red-300 p-4">
           <h2 className="text-lg font-semibold text-center text-red-600 mb-3">
-            Absent ({absentWorkers.length})
+            {t("attendance.absent")} ({absentWorkers.length})
           </h2>
 
           {absentWorkers.length === 0 ? (
-            <p className="text-black text-center">No absent workers.</p>
+            <p className="text-black text-center">{t("attendance.noAbsentWorkers")}
+</p>
           ) : (
             <ul className="space-y-2 text-center">
               {absentWorkers.map((w) => (

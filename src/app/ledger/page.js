@@ -2,11 +2,14 @@
 import { useEffect, useState } from "react";
 import { useSession } from "next-auth/react";
 import { useRouter } from "next/navigation";
+import { useTranslation } from "react-i18next";
 
 export default function LedgerPage() {
   const [workers, setWorkers] = useState([]);
   const [workersLoading, setWorkersLoading] = useState(true);
   const [workersError, setWorkersError] = useState("");
+
+  const {t} = useTranslation();
 
   const [selectedWorker, setSelectedWorker] = useState("all");
   const [transactionType, setTransactionType] = useState("both");
@@ -86,12 +89,12 @@ export default function LedgerPage() {
   return (
     <div className="max-w-3xl mx-auto p-6">
       <div className="flex items-center justify-between mb-6">
-        <h1 className="text-2xl font-bold text-black">Ledger</h1>
+        <h1 className="text-2xl font-bold text-black">{t("ledger.title")}</h1>
         <button
           onClick={handlePrint}
           className="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700"
         >
-          Print
+          {t("common.print")}
         </button>
       </div>
 
@@ -102,7 +105,7 @@ export default function LedgerPage() {
           {/* Worker Filter */}
           <div>
             <label className="block text-sm font-medium text-black mb-1">
-              Worker
+              {t("ledger.worker")}
             </label>
 
             {workersLoading ? (
@@ -115,7 +118,7 @@ export default function LedgerPage() {
                 onChange={(e) => setSelectedWorker(e.target.value)}
                 className="w-full border text-black px-3 py-2 rounded"
               >
-                <option value="all">All</option>
+                <option value="all">{t("common.all")}</option>
                 {workers.map((w) => (
                   <option key={w._id} value={w._id}>
                     {w.firstName} {w.lastName}
@@ -128,16 +131,16 @@ export default function LedgerPage() {
           {/* Transaction Type Filter */}
           <div>
             <label className="block text-sm font-medium text-black mb-1">
-              Transaction Type
+              {t("ledger.transactionType")}
             </label>
             <select
               value={transactionType}
               onChange={(e) => setTransactionType(e.target.value)}
               className="w-full border px-3 text-black py-2 rounded"
             >
-              <option value="both">Both</option>
-              <option value="borrow">Borrow</option>
-              <option value="salary">Salary</option>
+              <option value="both">{t("common.both")}</option>
+              <option value="borrow">{t("common.borrow")}</option>
+              <option value="salary">{t("common.salary")}</option>
             </select>
           </div>
         </div>
@@ -147,7 +150,7 @@ export default function LedgerPage() {
           {/* Limit Filter */}
           <div>
             <label className="block text-sm font-medium text-black mb-1">
-              Show
+              {t("ledger.show")}
             </label>
             <select
               value={limit}
@@ -204,13 +207,14 @@ export default function LedgerPage() {
           {/* Header row with toggle button */}
           <div className="flex justify-between items-center p-4 border-b">
             <h2 className="text-lg font-semibold text-black">
-              Recent Transactions
+              {t("ledger.recentTransactions")}
             </h2>
             <button
               onClick={() => setShowDetails((prev) => !prev)}
               className="text-sm px-3 text-black py-1 border rounded bg-gray-100 hover:bg-gray-200"
             >
-              {showDetails ? "Hide Details" : "Show Details"}
+              {showDetails ? t("ledger.hideDetails") : t("ledger.showDetails")}
+
             </button>
           </div>
 

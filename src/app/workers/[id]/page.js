@@ -6,6 +6,7 @@ import { useRouter, usePathname } from "next/navigation";
 import Calendar from "react-calendar";
 import "react-calendar/dist/Calendar.css";
 import { RadialBarChart, RadialBar, PolarAngleAxis } from "recharts";
+import { useTranslation } from "react-i18next";
 
 export default function WorkerPage() {
   const [worker, setWorker] = useState(null);
@@ -15,6 +16,7 @@ export default function WorkerPage() {
   const [viewType, setViewType] = useState("weekly");
   const [transactionFilter, setTransactionFilter] = useState(5);
   const [transactionType, setTransactionType] = useState("all");
+  const {t} = useTranslation()
 
   const { data: session, status } = useSession();
   const router = useRouter();
@@ -144,33 +146,38 @@ export default function WorkerPage() {
       onClick={handlePrint}
       className="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700"
     >
-      Print
+      {t("common.print")}
     </button>
   </div>
 
-  <p className="text-black mb-1">Phone: {worker.phone}</p>
+  <p className="text-black mb-1">{t("common.phone")}: {worker.phone}</p>
   <p className="text-black mb-4">
-    Wage: {worker.wageType === "daily" ? `₹${worker.wageAmount}/day` : `₹${worker.wageAmount}/month`}
+    {t("workers.wage")}: {worker.wageType === "daily" ? `₹${worker.wageAmount}/${t("common.perDay")}` : `₹${worker.wageAmount}/month`}
   </p>
 
       {/* Attendance + Chart */}
       <div className="bg-white shadow-md p-4 rounded-lg flex flex-col md:flex-row gap-6">
         <div className="flex-1">
-          <h2 className="text-xl text-black font-semibold mb-2">Attendance Calendar</h2>
+          <h2 className="text-xl text-black font-semibold mb-2">{t("workers.attendanceCalendar")}</h2>
           <Calendar tileClassName={getTileClassName} className="border-none" showNeighboringMonth={false} />
           <div className="mt-4 flex flex-wrap gap-4 text-black text-sm">
-            <span className="flex items-center gap-1"><span className="w-4 h-4 bg-green-500 rounded-full"></span> Present</span>
-            <span className="flex items-center gap-1"><span className="w-4 h-4 bg-yellow-500 rounded-full"></span> Half</span>
-            <span className="flex items-center gap-1"><span className="w-4 h-4 bg-red-500 rounded-full"></span> Absent</span>
-            <span className="flex items-center gap-1"><span className="w-4 h-4 bg-gray-300 rounded-full"></span> Not Marked</span>
+            <span className="flex items-center gap-1"><span className="w-4 h-4 bg-green-500 rounded-full"></span> {t("workers.present")}</span>
+            <span className="flex items-center gap-1"><span className="w-4 h-4 bg-yellow-500 rounded-full"></span> {t("workers.half")}</span>
+            <span className="flex items-center gap-1"><span className="w-4 h-4 bg-red-500 rounded-full"></span> {t("workers.absent")}</span>
+            <span className="flex items-center gap-1"><span className="w-4 h-4 bg-gray-300 rounded-full"></span> {t("workers.notMarked")}</span>
           </div>
         </div>
 
         <div className="flex-1 flex flex-col items-center justify-center">
-          <h2 className="text-xl text-black font-semibold mb-2">{viewType === "weekly" ? "Weekly Attendance" : "Monthly Attendance"}</h2>
+         <h2 className="text-xl text-black font-semibold mb-2">
+          {viewType === "weekly"
+            ? t("workers.weeklyAttendance")
+            : t("workers.monthlyAttendance")}
+        </h2>
+
           <div className="flex gap-2 mb-4">
-            <button className={`px-3 py-1 rounded ${viewType === "weekly" ? "bg-blue-500 text-white" : "bg-gray-200 text-black"}`} onClick={() => setViewType("weekly")}>Weekly</button>
-            <button className={`px-3 py-1 rounded ${viewType === "monthly" ? "bg-blue-500 text-white" : "bg-gray-200 text-black"}`} onClick={() => setViewType("monthly")}>Monthly</button>
+            <button className={`px-3 py-1 rounded ${viewType === "weekly" ? "bg-blue-500 text-white" : "bg-gray-200 text-black"}`} onClick={() => setViewType("weekly")}>{t("workers.weekly")}</button>
+            <button className={`px-3 py-1 rounded ${viewType === "monthly" ? "bg-blue-500 text-white" : "bg-gray-200 text-black"}`} onClick={() => setViewType("monthly")}>{t("workers.monthly")}</button>
           </div>
           <RadialBarChart width={200} height={200} cx="50%" cy="50%" innerRadius="80%" outerRadius="100%" barSize={20} data={chartData} startAngle={90} endAngle={-270}>
             <PolarAngleAxis type="number" domain={[0, 100]} angleAxisId={0} tick={false} />
@@ -182,33 +189,33 @@ export default function WorkerPage() {
 
       {/* Salary + Borrow */}
       <div className="bg-white shadow-md p-4 rounded-lg mt-6">
-        <h2 className="text-xl text-black font-semibold mb-2">Salary & Borrow Information</h2>
-        <p className="text-black font-medium mb-2">Due Salary: ₹{worker.dueSalary?.toLocaleString()}</p>
-        <p className="text-black font-medium mb-4">Current Borrowed Amount: ₹{worker.borrowedAmount?.toLocaleString()}</p>
-        <p className="text-black font-medium mb-4">Current Balance: ₹{Math.max(0,worker.borrowedAmount ? worker.borrowedAmount - worker.dueSalary : 0).toLocaleString()}</p>
+        <h2 className="text-xl text-black font-semibold mb-2">{t("workers.salaryBorrowInfo")}</h2>
+        <p className="text-black font-medium mb-2">{t("workers.dueSalary")}: ₹{worker.dueSalary?.toLocaleString()}</p>
+        <p className="text-black font-medium mb-4">{t("workers.currentBorrowed")}: ₹{worker.borrowedAmount?.toLocaleString()}</p>
+        <p className="text-black font-medium mb-4">{t("workers.currentBalance")}: ₹{Math.max(0,worker.borrowedAmount ? worker.borrowedAmount - worker.dueSalary : 0).toLocaleString()}</p>
 
         <div className="flex items-center gap-2 mb-2">
-          <label className="text-black font-medium">Type:</label>
+          <label className="text-black font-medium">{t("workers.type")}:</label>
           <select className="border text-black px-2 py-1 rounded" value={transactionType} onChange={(e) => setTransactionType(e.target.value)}>
-            <option value="all">All</option>
-            <option value="salary">Salary</option>
-            <option value="borrow">Borrow</option>
+            <option value="all">{t("common.all")}</option>
+            <option value="salary">{t("common.salary")}</option>
+            <option value="borrow">{t("common.borrow")}</option>
           </select>
         </div>
 
         <div className="flex items-center gap-2 mb-2">
-          <label className="text-black font-medium">Show:</label>
+          <label className="text-black font-medium">{t("workers.show")}:</label>
           <select className="border text-black px-2 py-1 rounded" value={transactionFilter} onChange={(e) => setTransactionFilter(e.target.value === "all" ? "all" : parseInt(e.target.value))}>
             <option value={5}>5</option>
             <option value={10}>10</option>
             <option value={20}>20</option>
             <option value={50}>50</option>
-            <option value="all">All</option>
+            <option value="all">{t("common.all")}</option>
           </select>
         </div>
 
-        <h3 className="text-lg text-black font-semibold mt-2 mb-2">Recent Transactions</h3>
-        {filteredTransactions.length === 0 ? <p className="text-black">No transactions yet.</p> :
+        <h3 className="text-lg text-black font-semibold mt-2 mb-2">{t("workers.recentTransactions")}</h3>
+        {filteredTransactions.length === 0 ? <p className="text-black">{t("workers.noTransactionsYet")}</p> :
           <ul className="space-y-2">
             {filteredTransactions.map(a => (
               <li key={a._id} className="p-2 border rounded bg-gray-50">

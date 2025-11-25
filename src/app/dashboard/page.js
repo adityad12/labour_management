@@ -5,8 +5,10 @@ import StatCard from "@/app/components/StatCard";
 import ActionButton from "@/app/components/ActionButton";
 import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
+import { useTranslation } from "react-i18next";
 
 export default function Dashboard() {
+  const { t } = useTranslation();
   const [workers, setWorkers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -143,7 +145,7 @@ export default function Dashboard() {
           ) : (
             <>
               <h1 className="text-2xl font-bold mb-4 text-black">
-                Workers List :
+                {t("dashboard.workerList")}
               </h1>
               <ul className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 {workers.map((worker) => (
@@ -156,8 +158,8 @@ export default function Dashboard() {
                     </p>
                     <p>
                       {worker.wageType === "daily"
-                        ? `₹${worker.wageAmount}/day`
-                        : `₹${worker.wageAmount}/month`}
+                        ? `₹${worker.wageAmount}/w}`
+                        : `₹${worker.wageAmount}/${t("common.perMonth")}`}
                     </p>
                   </li>
                 ))}
@@ -169,7 +171,7 @@ export default function Dashboard() {
         {/* Stats Grid */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
           <StatCard
-            title="Today's Attendance"
+            title={t("dashboard.todayAttendance")}
             value={`${markedCount} / ${workersCount}`}
             color={
               markedCount === workersCount
@@ -178,65 +180,68 @@ export default function Dashboard() {
             }
           />
           <StatCard
-            title="Pending Payouts"
+            title={t("dashboard.pendingPayout")}
             value={`₹${totalDue.toLocaleString()}`}
             color={totalDue === 0 ? "bg-green-100 text-green-800" : "bg-yellow-100 text-yellow-800"}
           />
           <StatCard
-            title="Borrowed Money"
+            title={t("dashboard.borrowMoney")}
             value={`₹${totalBorrowed.toLocaleString()}`}
             color={totalBorrowed === 0 ? "bg-green-100 text-green-800" :"bg-red-100 text-red-800"}
           />
             <StatCard
-            title="Balance Money"
+            title={t("dashboard.balanceMoney")}
             value={`₹${Math.max(0, (totalBorrowed - totalDue)).toLocaleString()}`}
             color={Math.max(0, (totalBorrowed - totalDue))===0 ? "bg-green-100 text-green-800" :"bg-red-100 text-red-800"}
           />
         </div>
 
         {/* ✅ Present Workers Section */}
-<div className="mb-8">
-  <h2 className="text-lg font-semibold text-black mb-4">
-    Present / Half-day Workers Today
-  </h2>
-  {presentWorkers.length === 0 ? (
-    <p className="text-gray-500">No workers marked present today.</p>
-  ) : (
-    <ul className="bg-white border border-black rounded shadow divide-y text-black">
-      {presentWorkers.map((w) => {
-        const todayStatus = w.attendance.find((a) =>
-          a.date.startsWith(new Date().toISOString().split("T")[0])
-        )?.status;
+          <div className="mb-8">
+            <h2 className="text-lg font-semibold text-black mb-4">
+              {t("dashboard.presentHalf")}
+            </h2>
+            {presentWorkers.length === 0 ? (
+              <p className="text-gray-500">{t("dashboard.noAttendanceMarked")}</p>
+            ) : (
+              <ul className="bg-white border border-black rounded shadow divide-y text-black">
+                {presentWorkers.map((w) => {
+                  const todayStatus = w.attendance.find((a) =>
+                    a.date.startsWith(new Date().toISOString().split("T")[0])
+                  )?.status;
 
-        const capitalizedStatus =
-          todayStatus?.charAt(0).toUpperCase() + todayStatus?.slice(1);
+                  const capitalizedStatus =
+                    todayStatus?.charAt(0).toUpperCase() + todayStatus?.slice(1);
 
-        return (
-          <li key={w._id} className="p-3">
-            {w.firstName} {w.lastName}{" "}
-            <span className="text-sm text-gray-500">
-              ({capitalizedStatus})
-            </span>
-          </li>
-        );
-      })}
-    </ul>
-  )}
-</div>
+                  return (
+                    <li key={w._id} className="p-3">
+                      {w.firstName} {w.lastName}{" "}
+                      <span className="text-sm text-gray-500">
+                        ({capitalizedStatus})
+                      </span>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </div>
 
 
         {/* Quick Actions */}
-        <h2 className="text-lg font-semibold text-black mb-4">Quick Actions</h2>
+        <h2 className="text-lg font-semibold text-black mb-4">{t("dashboard.quickActions")}</h2>
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-8">
-          <ActionButton onClick={handleAddWorker} label="Add Worker" />
-          <ActionButton onClick={handleMarkAttendance} label="Mark Attendance" />
-          <ActionButton onClick={handleBorrow} label="Record Borrow" />
-          <ActionButton onClick={handlePayment} label="Make Payment" />
+          <ActionButton onClick={handleAddWorker} label={t("dashboard.addWorker")} />
+          <ActionButton onClick={handleMarkAttendance} label={t("dashboard.markAttendance")} />
+          <ActionButton onClick={handleBorrow} label={t("dashboard.recordBorrow")}/>
+          <ActionButton onClick={handlePayment} label={t("dashboard.makePayment")} />
         </div>
+        
+
+
 
         {/* Recent Activity */}
         <h2 className="text-lg font-semibold text-black mb-4">
-          Recent Activity
+          {t("dashboard.recentActivity")}
         </h2>
         {activitiesLoading ? (
           <p className="text-center text-black">Loading activities...</p>
@@ -245,7 +250,7 @@ export default function Dashboard() {
         ) : (
           <ul className="bg-white text-black border border-black shadow rounded-lg divide-y">
             {recentActivities.length === 0 ? (
-              <li className="p-4 text-gray-500">No recent activity</li>
+              <li className="p-4 text-gray-500">{t("dashboard.noRecentActivity")}</li>
             ) : (
               recentActivities.map((a) => {
                 let text = "";
