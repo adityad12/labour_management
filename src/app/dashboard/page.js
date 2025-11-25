@@ -158,7 +158,7 @@ export default function Dashboard() {
                     </p>
                     <p>
                       {worker.wageType === "daily"
-                        ? `₹${worker.wageAmount}/w}`
+                        ? `₹${worker.wageAmount}/${t("common.perDay")}`
                         : `₹${worker.wageAmount}/${t("common.perMonth")}`}
                     </p>
                   </li>

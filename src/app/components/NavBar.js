@@ -403,7 +403,7 @@ export default function Navbar() {
               >
                 {t("common.yes")}
               </button>
-              <button
+              <button 
                 className="bg-red-600 text-white px-4 py-2 rounded"
                 onClick={() => setShowConfirm(false)}
               >
