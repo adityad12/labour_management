@@ -43,6 +43,7 @@ export default function NewFeaturePopup() {
 
             <ul className="text-gray-700 space-y-2 mb-6">
               <li>✔ {t("newFeatures.last5Days")}</li>
+              <li>✔ {t("newFeatures.calendarAttendance")}</li>
               <li>✔ {t("newFeatures.multilingual")}</li>
             </ul>
 

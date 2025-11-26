@@ -297,6 +297,7 @@
   "newFeatures": {
     "title": "New Features Added!",
     "last5Days": "Mark last 5 days attendance",
+    "calendarAttendance" : "View Attendance by Date",
     "multilingual": "Multi Language support added (English / Hindi / Marathi)",
     "close" : "Got it"
   }
