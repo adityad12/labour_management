@@ -6,6 +6,7 @@ import { Toaster } from "react-hot-toast";
 import AttendanceCheck from "./components/AttendanceCheck";
 import I18nProvider from "./I18nProvider";
 import NewFeaturePopup from "./components/NewFeaturePopup";
+import RegisterSW from "./register-sw";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -18,14 +19,24 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata = {
-  title: "Labour Management App",
-  description: "Track worker attendance, payouts, and ledger",
+  title: "FarmEasy",
+  description: "Farm Labour & Attendance Management System",
 };
+
 
 export default function RootLayout({ children }) {
   return (
     <html lang="en">
+      <head>
+        {/* PWA Required Meta */}
+        <link rel="manifest" href="/manifest.json" />
+        <link rel="apple-touch-icon" href="/apple-touch-icon-180.png" />
+        <meta name="theme-color" content="#2E7D32" />
+      </head>
+
       <body className="bg-white text-black">
+        <RegisterSW />
+
         {/* ⭐ translations wrapped here */}
         <I18nProvider>
           <SessionProvider>
@@ -40,4 +51,5 @@ export default function RootLayout({ children }) {
     </html>
   );
 }
+
   

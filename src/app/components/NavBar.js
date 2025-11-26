@@ -7,6 +7,7 @@ import NavLinks from "@/app/components/NavLinks";
 import { usePathname, useRouter } from "next/navigation";
 import i18n from "@/app/i18n";
 import { useTranslation } from "react-i18next";
+import InstallPrompt from "@/app/components/InstallPrompt";
 
 export default function Navbar() {
   const { t } = useTranslation();
@@ -370,8 +371,10 @@ export default function Navbar() {
                       मराठी
                     </button>
                   </div>
+
                 )}
               </div>
+              {<InstallPrompt />}
 
               <button
                 onClick={() => setShowConfirm(true)}

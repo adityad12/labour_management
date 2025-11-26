@@ -300,6 +300,19 @@
     "calendarAttendance" : "View Attendance by Date",
     "multilingual": "Multi Language support added (English / Hindi / Marathi)",
     "close" : "Got it"
+  },
+
+  "installPrompt": {
+    "button": "Install App",
+    "title": "Install FarmEasy",
+    "androidMessage": "Install this app to get a full-screen mobile app experience.",
+    "installNow": "Install Now",
+    "iosMessage": "To install this app on iPhone/iPad:",
+    "iosStep1": "Tap the Share icon",
+    "iosStep2": "Choose Add to Home Screen",
+    "unsupported": "Your browser does not support PWA installation.",
+    "close": "Close"
   }
+
 
 }
