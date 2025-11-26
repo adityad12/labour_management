@@ -296,9 +296,9 @@
 
   "newFeatures": {
     "title": "New Features Added!",
-    "last5Days": "Mark last 5 days attendance",
-    "calendarAttendance" : "View Attendance by Date",
-    "multilingual": "Multi Language support added (English / Hindi / Marathi)",
+    "feature1": "You can now install FarmEasy as an app directly on your device for a faster and smoother experience.",
+    "feature2" : "Go to navigation to install",
+    "feature3": "Multi Language support added (English / Hindi / Marathi)",
     "close" : "Got it"
   },
 

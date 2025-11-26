@@ -8,7 +8,7 @@ export default function InstallPrompt() {
   const [isIOS, setIsIOS] = useState(false);
   const [isStandalone, setIsStandalone] = useState(false);
   const [isOpen, setIsOpen] = useState(false);
-  const {t} = useTranslation();
+  const { t } = useTranslation();
 
   useEffect(() => {
     // Detect iOS
@@ -31,9 +31,7 @@ export default function InstallPrompt() {
 
     window.addEventListener("beforeinstallprompt", handler);
 
-    return () => {
-      window.removeEventListener("beforeinstallprompt", handler);
-    };
+    return () => window.removeEventListener("beforeinstallprompt", handler);
   }, []);
 
   const installApp = async () => {
@@ -47,9 +45,13 @@ export default function InstallPrompt() {
     }
 
     setDeferredPrompt(null);
+    setIsOpen(false);
   };
 
   const openPrompt = () => setIsOpen(true);
+
+  // Hide Install App button if not installable AND not iOS
+  if (!isIOS && !deferredPrompt) return null;
 
   return (
     <>
@@ -59,7 +61,7 @@ export default function InstallPrompt() {
           onClick={openPrompt}
           className="text-sm px-3 py-2 rounded-md bg-green-600 text-white"
         >
-         {t("installPrompt.button")}
+          {t("installPrompt.button")}
         </button>
       )}
 
@@ -67,19 +69,19 @@ export default function InstallPrompt() {
       {isOpen && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
           <div className="bg-white p-6 rounded-xl max-w-sm shadow-lg">
-            <h2 className="text-lg font-bold mb-3">{t("installPrompt.title")}</h2>
+            <h2 className="text-lg font-bold mb-3">
+              {t("installPrompt.title")}
+            </h2>
 
             {/* ANDROID INSTALL */}
             {deferredPrompt && !isIOS && (
               <>
-                <p className="mb-3">
-                  {t("installPrompt.androidMessage")}
-                </p>
+                <p className="mb-3">{t("installPrompt.androidMessage")}</p>
                 <button
                   className="px-4 py-2 bg-green-600 text-white rounded-md w-full"
                   onClick={installApp}
                 >
-                  {t("installPrompt.button")}
+                  {t("installPrompt.installNow")}
                 </button>
               </>
             )}
@@ -89,15 +91,10 @@ export default function InstallPrompt() {
               <div>
                 <p className="mb-2">{t("installPrompt.iosMessage")}</p>
                 <ol className="list-decimal ml-4 space-y-1 text-sm">
-                  <li>{t("installPrompt.iosStep1")}</li> 
+                  <li>{t("installPrompt.iosStep1")}</li>
                   <li>{t("installPrompt.iosStep2")}</li>
                 </ol>
               </div>
-            )}
-
-            {/* UNSUPPORTED */}
-            {!deferredPrompt && !isIOS && (
-              <p>{t("installPrompt.unsupported")}</p>
             )}
 
             {/* CLOSE BUTTON */}

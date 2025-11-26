@@ -9,10 +9,10 @@ export default function NewFeaturePopup() {
   const { t } = useTranslation();
 
   useEffect(() => {
-    const seen = localStorage.getItem("seenNewFeatures_v1");
+    const seen = localStorage.getItem("seenNewFeatures_v1.1");
     if (!seen) {
       setShow(true);
-      localStorage.setItem("seenNewFeatures_v1", "true");
+      localStorage.setItem("seenNewFeatures_v1.1", "true");
     }
   }, []);
 
@@ -42,9 +42,8 @@ export default function NewFeaturePopup() {
             </h2>
 
             <ul className="text-gray-700 space-y-2 mb-6">
-              <li>✔ {t("newFeatures.last5Days")}</li>
-              <li>✔ {t("newFeatures.calendarAttendance")}</li>
-              <li>✔ {t("newFeatures.multilingual")}</li>
+              <li>✔ {t("newFeatures.feature1")}</li>
+              <li>✔ {t("newFeatures.feature2")}</li>
             </ul>
 
             <button
