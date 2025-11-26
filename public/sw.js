@@ -6,4 +6,7 @@ self.addEventListener("activate", () => {
   clients.claim();
 });
 
-// Optional: Offline caching can be added later
+// REQUIRED for Android PWA install
+self.addEventListener("fetch", (event) => {
+  event.respondWith(fetch(event.request));
+});
