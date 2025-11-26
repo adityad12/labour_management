@@ -3,27 +3,27 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-export default function InstallPrompt() {
+export default function InstallPrompt({ forceOpen = false }) {
   const [deferredPrompt, setDeferredPrompt] = useState(null);
   const [isIOS, setIsIOS] = useState(false);
   const [isStandalone, setIsStandalone] = useState(false);
   const [isOpen, setIsOpen] = useState(false);
   const { t } = useTranslation();
 
+  // Detect device and register event
   useEffect(() => {
-    // Detect iOS
     const iOS = /iphone|ipad|ipod/.test(
       window.navigator.userAgent.toLowerCase()
     );
     setIsIOS(iOS);
 
-    // Detect already installed mode
+    // Detect if already installed (PWA mode)
     const standalone =
       window.matchMedia("(display-mode: standalone)").matches ||
       window.navigator.standalone === true;
     setIsStandalone(standalone);
 
-    // Listen for Android beforeinstallprompt
+    // Android installation event
     const handler = (e) => {
       e.preventDefault();
       setDeferredPrompt(e);
@@ -33,6 +33,11 @@ export default function InstallPrompt() {
 
     return () => window.removeEventListener("beforeinstallprompt", handler);
   }, []);
+
+  // Auto-open when used on /install page
+  useEffect(() => {
+    if (forceOpen) setIsOpen(true);
+  }, [forceOpen]);
 
   const installApp = async () => {
     if (!deferredPrompt) return;
@@ -52,8 +57,8 @@ export default function InstallPrompt() {
 
   return (
     <>
-      {/* NAVBAR BUTTON */}
-      {!isStandalone && (
+      {/* NAVBAR BUTTON (hidden if already installed) */}
+      {!isStandalone && !forceOpen && (
         <button
           onClick={openPrompt}
           className="text-sm px-3 py-2 rounded-md bg-green-600 text-white"
@@ -66,11 +71,13 @@ export default function InstallPrompt() {
       {isOpen && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
           <div className="bg-white p-6 rounded-xl max-w-sm shadow-lg">
+
+            {/* TITLE */}
             <h2 className="text-lg font-bold mb-3">
               {t("installPrompt.title")}
             </h2>
 
-            {/* ANDROID INSTALL */}
+            {/* ANDROID: Install available */}
             {deferredPrompt && !isIOS && (
               <>
                 <p className="mb-3">{t("installPrompt.androidMessage")}</p>
@@ -81,6 +88,13 @@ export default function InstallPrompt() {
                   {t("installPrompt.installNow")}
                 </button>
               </>
+            )}
+
+            {/* ANDROID FALLBACK: No install event yet */}
+            {!deferredPrompt && !isIOS && (
+              <p className="text-gray-600">
+                {t("installPrompt.goToNavigation")}
+              </p>
             )}
 
             {/* IOS GUIDE */}

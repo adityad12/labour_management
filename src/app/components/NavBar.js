@@ -7,7 +7,6 @@ import NavLinks from "@/app/components/NavLinks";
 import { usePathname, useRouter } from "next/navigation";
 import i18n from "@/app/i18n";
 import { useTranslation } from "react-i18next";
-import InstallPrompt from "@/app/components/InstallPrompt";
 
 export default function Navbar() {
   const { t } = useTranslation();
@@ -374,7 +373,13 @@ export default function Navbar() {
 
                 )}
               </div>
-              {<InstallPrompt />}
+              <Link
+  href="/install"
+  className="px-4 py-2 bg-green-600 text-white rounded-md shadow hover:bg-green-700 transition block text-center"
+>
+  {t("installPrompt.button")}
+</Link>
+
 
               <button
                 onClick={() => setShowConfirm(true)}
