@@ -4,7 +4,8 @@ import Navbar from "@/app/components/NavBar";
 import SessionProvider from "@/app/providers/SessionProvider";
 import { Toaster } from "react-hot-toast";
 import AttendanceCheck from "./components/AttendanceCheck";
-import I18nProvider from "./I18nProvider";   // ⭐ NEW
+import I18nProvider from "./I18nProvider";
+import NewFeaturePopup from "./components/NewFeaturePopup";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -29,6 +30,7 @@ export default function RootLayout({ children }) {
         <I18nProvider>
           <SessionProvider>
             <Navbar />
+            <NewFeaturePopup />
             <main className="p-6">{children}</main>
             <Toaster position="top-right" reverseOrder={false} />
             <AttendanceCheck />

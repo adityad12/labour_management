@@ -292,5 +292,13 @@
     "clickHere": "Click here",
     "changing": "Changing...",
     "setPassword": "Set Password"
+  },
+
+  "newFeatures": {
+    "title": "New Features Added!",
+    "last5Days": "Mark last 5 days attendance",
+    "multilingual": "Multi Language support added (English / Hindi / Marathi)",
+    "close" : "Got it"
   }
+
 }
