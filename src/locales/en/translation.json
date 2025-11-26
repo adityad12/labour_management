@@ -312,7 +312,11 @@
     "iosStep2": "Choose Add to Home Screen",
     "unsupported": "Your browser does not support PWA installation.",
     "close": "Close",
-    "goToNavigation": "The install option will appear shortly. If not, please go to the install page."
+    "goToNavigation": "The install option will appear shortly. If not, please go to the install page.",
+    "androidGuideMessage": "To install this app on Android:",
+    "androidStep1": "Tap the three dots menu in Chrome.",
+    "androidStep2": "Select 'Add to Home screen'.",
+    "androidStep3": "Tap Install."
 
   }
 

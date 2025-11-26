@@ -6,7 +6,6 @@ import { Toaster } from "react-hot-toast";
 import AttendanceCheck from "./components/AttendanceCheck";
 import I18nProvider from "./I18nProvider";
 import NewFeaturePopup from "./components/NewFeaturePopup";
-import RegisterSW from "./register-sw";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -35,7 +34,6 @@ export default function RootLayout({ children }) {
       </head>
 
       <body className="bg-white text-black">
-        <RegisterSW />
 
         {/* ⭐ translations wrapped here */}
         <I18nProvider>
