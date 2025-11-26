@@ -7,3 +7,4 @@ self.addEventListener("activate", () => {
 });
 
 // Optional: Offline caching can be added later
+self.addEventListener("fetch", () => {});
