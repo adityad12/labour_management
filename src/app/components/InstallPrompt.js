@@ -50,9 +50,6 @@ export default function InstallPrompt() {
 
   const openPrompt = () => setIsOpen(true);
 
-  // Hide Install App button if not installable AND not iOS
-  if (!isIOS && !deferredPrompt) return null;
-
   return (
     <>
       {/* NAVBAR BUTTON */}
