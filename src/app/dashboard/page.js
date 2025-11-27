@@ -126,6 +126,17 @@ export default function Dashboard() {
   const handleMarkAttendance = () => router.push("/attendance");
   const handleBorrow = () => router.push("/borrow");
   const handlePayment = () => router.push("/payouts");
+  const diff = totalBorrowed - totalDue;
+  const absDiff = Math.abs(diff);
+  const colorClass =
+  diff > 0
+    ? "bg-red-100 text-red-800"      // owes money
+    : "bg-green-100 text-green-800"; // will receive or zero
+
+  const title =
+  diff > 0
+    ? t("dashboard.balanceMoney2")
+    : t("dashboard.balanceMoney1");
 
   if (status === "loading" || loading)
     return <p className="text-center text-black mt-10">Loading...</p>;
@@ -189,11 +200,12 @@ export default function Dashboard() {
             value={`₹${totalBorrowed.toLocaleString()}`}
             color={totalBorrowed === 0 ? "bg-green-100 text-green-800" :"bg-red-100 text-red-800"}
           />
-            <StatCard
-            title={t("dashboard.balanceMoney")}
-            value={`₹${Math.max(0, (totalBorrowed - totalDue)).toLocaleString()}`}
-            color={Math.max(0, (totalBorrowed - totalDue))===0 ? "bg-green-100 text-green-800" :"bg-red-100 text-red-800"}
+          <StatCard
+            title={title}
+            value={`₹${absDiff.toLocaleString()}`}
+            color={colorClass}
           />
+
         </div>
 
         {/* ✅ Present Workers Section */}

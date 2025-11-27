@@ -130,6 +130,20 @@ export default function WorkerPage() {
     })
     .slice(0, transactionFilter === "all" ? undefined : transactionFilter);
 
+  const borrowed = worker.borrowedAmount || 0;
+  const due = worker.dueSalary || 0;
+
+  const rawDiff = borrowed - due;      // can be +, -, or 0
+  const absDiff = Math.abs(rawDiff);   // always positive for display
+
+  let colorClass = "text-black";       // default for zero
+
+  if (rawDiff > 0) {
+    colorClass = "text-red-600";       // borrowed > due
+  } else if (rawDiff < 0) {
+    colorClass = "text-green-600";     // due > borrowed
+  }
+
   // --- Print handler ---
   const handlePrint = () => {
     window.print();
@@ -192,7 +206,9 @@ export default function WorkerPage() {
         <h2 className="text-xl text-black font-semibold mb-2">{t("workers.salaryBorrowInfo")}</h2>
         <p className="text-black font-medium mb-2">{t("workers.dueSalary")}: ₹{worker.dueSalary?.toLocaleString()}</p>
         <p className="text-black font-medium mb-4">{t("workers.currentBorrowed")}: ₹{worker.borrowedAmount?.toLocaleString()}</p>
-        <p className="text-black font-medium mb-4">{t("workers.currentBalance")}: ₹{Math.max(0,worker.borrowedAmount ? worker.borrowedAmount - worker.dueSalary : 0).toLocaleString()}</p>
+          <p className={`font-medium mb-4 ${colorClass}`}>
+            {t("workers.currentBalance")}: ₹{absDiff.toLocaleString()}
+          </p>
 
         <div className="flex items-center gap-2 mb-2">
           <label className="text-black font-medium">{t("workers.type")}:</label>

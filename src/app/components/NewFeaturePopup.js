@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useTranslation } from "react-i18next";
 
+
 export default function NewFeaturePopup() {
   const [show, setShow] = useState(false);
   const { t } = useTranslation();
