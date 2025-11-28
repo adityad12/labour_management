@@ -1,6 +1,6 @@
 {
   "packageId": "app.vercel.labour_management.twa",
-  "host": "labour-management.vercel.app/",
+  "host": "labour-management.vercel.app",
   "name": "FarmEasy",
   "launcherName": "FarmEasy",
   "display": "standalone",
@@ -12,7 +12,7 @@
   "navigationDividerColorDark": "#000000",
   "backgroundColor": "#FFFFFF",
   "enableNotifications": true,
-  "startUrl": "/",
+  "startUrl": "/dashboard",
   "iconUrl": "https://labour-management.vercel.app/icons/android-icon-512.png",
   "maskableIconUrl": "https://labour-management.vercel.app/icons/android-icon-512.png",
   "monochromeIconUrl": "https://labour-management.vercel.app/icons/android-icon-512.png",
@@ -21,11 +21,12 @@
     "path": "C:\\Users\\Aditya\\Desktop\\labour-management-client\\android.keystore",
     "alias": "android"
   },
-  "appVersionName": "2",
-  "appVersionCode": 2,
+  "appVersionName": "1",
+  "appVersionCode": 1,
   "shortcuts": [],
   "generatorApp": "bubblewrap-cli",
   "webManifestUrl": "https://labour-management.vercel.app/manifest.json",
+  "jdkPath": "C:\\JDK17",
   "fallbackType": "customtabs",
   "features": {},
   "alphaDependencies": {
@@ -44,5 +45,5 @@
   "fileHandlers": [],
   "launchHandlerClientMode": "",
   "displayOverride": [],
-  "appVersion": "2"
+  "appVersion": "1"
 }
