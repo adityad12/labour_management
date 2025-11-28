@@ -128,13 +128,15 @@
     "dueSalary": "Due Salary",
     "borrowed": "Borrowed",
     "currentBorrowed": "Current Borrowed Amount",
-    "currentBalance": "Current Balance",
+    "currentBalance": "Current Outstanding",
     "type": "Type:",
     "show": "Show",
     "recentTransactions": "Recent Transactions",
     "noTransactionsYet": "No transactions yet.",
     "clickToEdit": "✏️ Click a worker to edit",
-    "clickToDelete": "🗑️ Click a worker to delete"
+    "clickToDelete": "🗑️ Click a worker to delete",
+    "clickToViewDetails": "Click worker to view details"
+
 
   },
 

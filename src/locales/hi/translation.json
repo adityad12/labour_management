@@ -134,7 +134,9 @@
     "recentTransactions": "हालिया लेन-देन",
     "noTransactionsYet": "अभी तक कोई लेन-देन नहीं",
     "clickToEdit": "✏️ कार्यकर्ता को संपादित करने के लिए क्लिक करें",
-    "clickToDelete": "🗑️ कार्यकर्ता को हटाने के लिए क्लिक करें"
+    "clickToDelete": "🗑️ कार्यकर्ता को हटाने के लिए क्लिक करें",
+    "clickToViewDetails": "कर्मचारी पर क्लिक करके विवरण देखें"
+
 
   },
   "addWorker": {

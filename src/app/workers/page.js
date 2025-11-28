@@ -71,6 +71,8 @@ export default function Workers() {
     }
   };
 
+  
+
   if (status === "loading" || loading) return <p className="text-black">Loading workers...</p>;
   if (error) return <p className="text-black">Error: {error}</p>;
 
@@ -119,84 +121,107 @@ export default function Workers() {
             </div>
           </div>
 
-          {actionMode !== "detail" && (
-            <p
-              className={`mb-2 font-semibold ${
-                actionMode === "edit"
-                  ? "text-blue-600"
-                  : actionMode === "delete"
-                  ? "text-red-600"
-                  : "text-green-600"
-              }`}
-            >
-              {actionMode === "edit"
-                ? t("workers.clickToEdit")
-                : t("workers.clickToDelete")}
-            </p>
-          )}
+          {actionMode === "detail" ? (
+          <p className="mb-2 font-semibold text-gray-600">
+            {t("workers.clickToViewDetails")}
+          </p>
+        ) : (
+          <p
+            className={`mb-2 font-semibold ${
+              actionMode === "edit"
+                ? "text-blue-600"
+                : actionMode === "delete"
+                ? "text-red-600"
+                : "text-green-600"
+            }`}
+              >
+                {actionMode === "edit"
+                  ? t("workers.clickToEdit")
+                  : t("workers.clickToDelete")}
+              </p>
+            )}
+
 
           {/* Workers Grid */}
           <ul className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            {workers.map((worker) => (
-              <li
-                key={worker._id}
-                className={`bg-white p-4 border border-black rounded shadow text-black flex flex-col justify-between h-32 relative cursor-pointer hover:bg-gray-100 ${
-                  loadingWorker === worker._id ? "opacity-70 pointer-events-none" : ""
-                }`}
-                onClick={() => {
-                  if (globalDeleting) return; // block clicks while deleting
-                  if (actionMode === "edit") handleEditWorker(worker._id);
-                  else if (actionMode === "delete") handleDeleteWorker(worker._id);
-                  else {
-                    setLoadingWorker(worker._id);
-                    router.push(`/workers/${worker._id}`);
-                  }
-                }}
-              >
-                <div>
-                  <div className="font-semibold">{worker.firstName} {worker.lastName}</div>
-                  <div>
-                    {worker.wageType === 'daily'
-                      ? `₹${worker.wageAmount}/day`
-                      : `₹${worker.wageAmount}/month`}
-                  </div>
-                  <div className="text-l text-black">
-                    {t("workers.dueSalary")}: ₹{worker.dueSalary ?? 0}
-                  </div>
-                  <div className="text-l text-black">
-                    {t("workers.borrowed")}: ₹{worker.borrowedAmount ?? 0}
-                  </div>
-                </div>
+            {workers.map((worker) => {
+  const borrowed = worker.borrowedAmount || 0;
+  const due = worker.dueSalary || 0;
 
-                {/* Spinner overlay for individual card */}
-                {loadingWorker === worker._id && (
-                  <div className="absolute inset-0 flex items-center justify-center bg-white/70 rounded">
-                    <div className="w-6 h-6 border-2 border-blue-600 border-t-transparent rounded-full animate-spin"></div>
-                  </div>
-                )}
+  const diff = borrowed - due;       // + = owes, - = needs to receive
+  const absDiff = Math.abs(diff);
 
-                {/* Show action icon on top-right only if global actionMode is active */}
-                {actionMode !== "detail" && (
-                  <div className="absolute top-2 right-2">
-                    {actionMode === "edit" ? (
-                      <button
-                        className="p-1 bg-blue-100 rounded hover:bg-blue-200"
-                        title="Edit Worker"
-                      >
-                        <PencilIcon className="w-5 h-5 text-blue-600" />
-                      </button>
-                    ) : (
-                      <button
-                        className="p-1 bg-red-100 rounded hover:bg-red-200"
-                        title="Delete Worker"
-                      >
-                        <TrashIcon className="w-5 h-5 text-red-600" />
-                      </button>
-                    )}
-                  </div>
-                )}
-              </li>
-            ))}
+  const colorClass =
+    diff > 0
+      ? "text-red-600"     // owes money
+      : "text-green-600";  // receives or balanced
+
+  return (
+    <li
+      key={worker._id}
+      className={`bg-white p-4 border border-black rounded shadow text-black flex flex-col justify-between h-32 relative cursor-pointer hover:bg-gray-100 ${
+        loadingWorker === worker._id ? "opacity-70 pointer-events-none" : ""
+      }`}
+      onClick={() => {
+        if (globalDeleting) return; // block clicks while deleting
+        if (actionMode === "edit") handleEditWorker(worker._id);
+        else if (actionMode === "delete") handleDeleteWorker(worker._id);
+        else {
+          setLoadingWorker(worker._id);
+          router.push(`/workers/${worker._id}`);
+        }
+      }}
+    >
+      <div>
+        <div className="font-semibold">
+          {worker.firstName} {worker.lastName}
+        </div>
+
+        <div className="text-black">
+          {t("workers.dueSalary")}: ₹{due}
+        </div>
+
+        <div className="text-black">
+          {t("workers.borrowed")}: ₹{borrowed}
+        </div>
+
+        {/* ✅ CURRENT BALANCE */}
+        <div className={`font-medium ${colorClass}`}>
+          {t("workers.currentBalance")}: ₹{absDiff.toLocaleString()}
+        </div>
+      </div>
+
+      {/* Spinner overlay for individual card */}
+      {loadingWorker === worker._id && (
+        <div className="absolute inset-0 flex items-center justify-center bg-white/70 rounded">
+          <div className="w-6 h-6 border-2 border-blue-600 border-t-transparent rounded-full animate-spin"></div>
+        </div>
+      )}
+
+      {/* Show action icon on top-right only if global actionMode is active */}
+      {actionMode !== "detail" && (
+        <div className="absolute top-2 right-2">
+          {actionMode === "edit" ? (
+            <button
+              className="p-1 bg-blue-100 rounded hover:bg-blue-200"
+              title="Edit Worker"
+            >
+              <PencilIcon className="w-5 h-5 text-blue-600" />
+            </button>
+          ) : (
+            <button
+              className="p-1 bg-red-100 rounded hover:bg-red-200"
+              title="Delete Worker"
+            >
+              <TrashIcon className="w-5 h-5 text-red-600" />
+            </button>
+          )}
+        </div>
+      )}
+    </li>
+  );
+})}
+
           </ul>
         </>
       )}
