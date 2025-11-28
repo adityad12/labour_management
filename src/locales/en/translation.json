@@ -1,6 +1,30 @@
 {
   "appName": "FarmEasy",
 
+  "landing": {
+    "attendance_title": "Attendance Tracking",
+    "attendance_desc": "Attendance tracking made simple and fast — record daily worker attendance in just one tap.",
+    "btn": "Learn More",
+
+    "salary_title": "Salary Calculation",
+    "salary_desc": "Automatically calculate daily wages, balances, advances, and total payments with accuracy.",
+
+    "loan_title": "Loan Management",
+    "loan_desc": "Easily manage worker loans, track borrowings, and monitor outstanding dues in one place.",
+
+    "headline": "Streamline Your Labor Management",
+    "subheadline": "Centralized platform for managing attendance, salary, and loans efficiently.",
+
+    "testimony_title": "Testimony",
+    "testimony_farmers": "Farmers",
+
+    "features_title": "Key Features",
+    "feature_attendance": "Attendance Tracking",
+    "feature_loans": "Loan Management",
+
+    "get_started": "Get Started"
+  },
+
   "navbar": {
     "login": "Login",
     "register": "Register",
