@@ -73,6 +73,13 @@ const UserSchema = new mongoose.Schema({
     type: Date,
     default: null,
   },
+  fcmToken: { type: String, default: "" },
+
+    // iOS + Desktop WebPush Subscription
+  webPushSubscription: {
+    type: Object,
+    default: null,
+  },
 });
 
 // 🔹 Add a virtual field to check if user has a password

@@ -6,6 +6,9 @@ import { Toaster } from "react-hot-toast";
 import AttendanceCheck from "./components/AttendanceCheck";
 import I18nProvider from "./I18nProvider";
 import NewFeaturePopup from "./components/NewFeaturePopup";
+import RegisterServiceWorkers from "./components/RegisterServiceWorkers"; 
+import NotificationSetup from "./components/NotificationSetup";
+
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -22,7 +25,6 @@ export const metadata = {
   description: "Farm Labour & Attendance Management System",
 };
 
-
 export default function RootLayout({ children }) {
   return (
     <html lang="en">
@@ -35,11 +37,15 @@ export default function RootLayout({ children }) {
 
       <body className="bg-white text-black">
 
+        {/* REGISTER SERVICE WORKERS HERE */}
+        <RegisterServiceWorkers />
+
         {/* ⭐ translations wrapped here */}
         <I18nProvider>
           <SessionProvider>
             <Navbar />
             <NewFeaturePopup />
+            <NotificationSetup />
             <main className="p-6">{children}</main>
             <Toaster position="top-right" reverseOrder={false} />
             <AttendanceCheck />
@@ -49,5 +55,3 @@ export default function RootLayout({ children }) {
     </html>
   );
 }
-
-  
