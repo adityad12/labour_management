@@ -60,7 +60,7 @@ export async function GET(req) {
 
     // Fetch workers for that owner existing at that date
     let workers = await Worker.find({ OwnerId: ownerId })
-      .sort({ createdAt: -1 })
+      .sort({ createdAt: 1 })
       .lean();
 
     workers = workers.filter((w) => new Date(w.createdAt) <= localEnd);

@@ -35,7 +35,7 @@ export async function GET(req) {
 
     // Fetch owner’s workers
     const workers = await Worker.find({ OwnerId: token.id })
-      .sort({ createdAt: -1 })
+      .sort({ createdAt: 1 })
       .lean();
 
     // Attendance for today (IST-based matching)
