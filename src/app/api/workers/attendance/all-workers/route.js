@@ -26,7 +26,7 @@ export async function GET(req) {
 
     // Fetch all workers for this owner
     const workers = await Worker.find({ OwnerId: token.id })
-      .sort({ createdAt: -1 })
+      .sort({ createdAt: 1 })
       .lean();
 
     // Fetch all attendance records for these workers

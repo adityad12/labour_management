@@ -27,7 +27,7 @@ export async function GET(req) {
     }
 
     const workers = await Worker.find({ OwnerId: token.id })
-      .sort({ createdAt: -1 })
+      .sort({ createdAt: 1 })
       .lean();
 
     return NextResponse.json({ success: true, workers });

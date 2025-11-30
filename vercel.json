@@ -3,10 +3,6 @@
     {
       "path": "/api/cron/attendance-reminder",
       "schedule": "30 12 * * *" 
-    },
-    {
-      "path": "/api/cron/test-attendance",
-      "schedule": "52 19 * * *"
     }
   ]
 }

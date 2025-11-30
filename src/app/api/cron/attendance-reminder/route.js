@@ -31,6 +31,13 @@ export async function GET(request) {
   // STEP 1 → Get all owners based on workers
   const ownerIds = await Worker.distinct("OwnerId");
 
+  ownerIds = ownerIds
+  .filter(id => id)                 // remove null, undefined
+  .map(id => id.toString());        // convert ObjectId → string
+
+// Remove duplicates PROPERLY
+  ownerIds = [...new Set(ownerIds)];
+
   for (const ownerId of ownerIds) {
 
     // STEP 2 → Fetch owner user record
