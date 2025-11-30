@@ -67,30 +67,29 @@ export async function GET(request) {
     // STEP 5 → Send to OWNER (not workers)
 
     // Android (FCM token)
-    if (owner.fcmToken) {
-      try {
-        await fcm.send({
-          token: owner.fcmToken,
-          notification: { title, body },
-          webpush: { fcmOptions: { link: "/attendance" } }
-        });
-        continue; // prevent double send
-      } catch (err) {
-        console.error("FCM error:", err.message);
-      }
-    }
+   if (owner.fcmToken) {
+  try {
+    await fcm.send({
+      token: owner.fcmToken,
+      notification: { title, body },
+      webpush: { fcmOptions: { link: "/attendance" } }
+    });
+    console.log("Sent via FCM:", owner._id);
+  } catch (err) {
+    console.error("FCM error:", err.message);
+  }
+} else if (owner.webPushSubscription) {
+  try {
+    await webpush.sendNotification(
+      owner.webPushSubscription,
+      JSON.stringify({ title, body, url: "/attendance" })
+    );
+    console.log("Sent via WebPush:", owner._id);
+  } catch (err) {
+    console.error("WebPush error:", err.message);
+  }
+}
 
-    // iOS / Desktop WebPush
-    if (owner.webPushSubscription) {
-      try {
-        await webpush.sendNotification(
-          owner.webPushSubscription,
-          JSON.stringify({ title, body, url: "/attendance" })
-        );
-      } catch (err) {
-        console.error("WebPush error:", err.message);
-      }
-    }
   }
 
   return NextResponse.json({ success: true });
