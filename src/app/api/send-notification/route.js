@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import dbConnect from "@/lib/dbConnect";
 import User from "@/models/user";
 import { fcm } from "@/lib/firebaseAdmin";
-import webpush from "@/lib/webpush";
+import webpush from "web-push";
 
 export async function POST(request) {
   await dbConnect();
@@ -15,32 +15,53 @@ export async function POST(request) {
     return NextResponse.json({ success: false, error: "User not found" });
   }
 
-  // --- ANDROID FCM NOTIFICATION ---
+  // Setup VAPID keys (IMPORTANT)
+  webpush.setVapidDetails(
+    "mailto:admin@yourapp.com",
+    process.env.VAPID_PUBLIC_KEY,
+    process.env.VAPID_PRIVATE_KEY
+  );
+
+  let sent = false;
+  let errors = [];
+
+  // --- ANDROID FCM (priority delivery) ---
   if (user.fcmToken) {
     try {
       await fcm.send({
         token: user.fcmToken,
         notification: { title, body },
-        webpush: { fcmOptions: { link: url } }
+        webpush: { fcmOptions: { link: url } },
       });
+
       console.log("Android FCM sent");
+      sent = true;
+
     } catch (err) {
       console.error("FCM error", err);
+      errors.push("FCM:" + err.message);
     }
   }
 
-  // --- iOS PWA WEB PUSH ---
-  if (user.webPushSubscription) {
+  // --- WEBPUSH fallback (iOS, Safari, Desktop) ---
+  if (!sent && user.webPushSubscription) {
     try {
       await webpush.sendNotification(
         user.webPushSubscription,
         JSON.stringify({ title, body, url })
       );
-      console.log("iOS WebPush sent");
+
+      console.log("WebPush sent");
+      sent = true;
+
     } catch (err) {
       console.error("WebPush error", err);
+      errors.push("WebPush:" + err.message);
     }
   }
 
-  return NextResponse.json({ success: true });
+  return NextResponse.json({
+    success: sent,
+    errors: errors.length ? errors : null
+  });
 }
