@@ -9,49 +9,54 @@ export const dynamic = "force-dynamic";
 export async function GET() {
   await dbConnect();
 
-  // Define today's date range
+  // Set today's boundaries
   const today = new Date();
   today.setHours(0, 0, 0, 0);
 
   const tomorrow = new Date(today);
   tomorrow.setDate(today.getDate() + 1);
 
-  // Fetch ALL users (every user is an owner)
+  // Fetch ALL owners (every user is an owner)
   const owners = await User.find();
-
-  if (!owners.length) {
-    return NextResponse.json({
-      success: true,
-      message: "No users found.",
-    });
-  }
 
   const results = [];
 
   for (const owner of owners) {
-    const ownerId = owner._id;
+    const ownerId = owner._id.toString();
 
-    // 1️⃣ Count workers owned by this owner
-    const totalWorkers = await Worker.countDocuments({ owner: ownerId });
+    // 1️⃣ Get ALL workers belonging to this owner
+    const workers = await Worker.find({ OwnerId: ownerId });
+    const totalWorkers = workers.length;
 
-    // 2️⃣ Count today's attendance for this owner's workers
+    // No workers → skip notification
+    if (totalWorkers === 0) {
+      results.push({
+        owner: ownerId,
+        message: "No workers for this owner",
+      });
+      continue;
+    }
+
+    // 2️⃣ Extract worker IDs
+    const workerIds = workers.map((w) => w._id);
+
+    // 3️⃣ Count only today's attendance for this owner's workers
     const attendanceToday = await Attendance.countDocuments({
-      owner: ownerId,
-      createdAt: { $gte: today, $lt: tomorrow },
+      workerId: { $in: workerIds },
+      date: { $gte: today, $lt: tomorrow },
     });
 
-    // 3️⃣ Calculate missing count
     const missing = totalWorkers - attendanceToday;
 
     console.log(
-      `Owner ${owner.name}: Workers=${totalWorkers}, Attendance=${attendanceToday}, Missing=${missing}`
+      `Owner ${owner.firstName} ${owner.lastName}: Workers=${totalWorkers}, Attendance=${attendanceToday}, Missing=${missing}`
     );
 
-    // If no workers or no missing attendance → no notification
-    if (totalWorkers === 0 || missing <= 0) {
+    // If no missing attendance → skip
+    if (missing <= 0) {
       results.push({
         owner: ownerId,
-        message: "No missing attendance. No notification sent.",
+        message: "All workers marked. No notification sent.",
       });
       continue;
     }
@@ -59,7 +64,7 @@ export async function GET() {
     // 4️⃣ Send notification ONLY to this owner
     try {
       const res = await fetch(
-        `${process.env.NEXTAUTH_URL}/api/send-notification`,
+        `${process.env.NEXT_PUBLIC_BASE_URL}/api/send-notification`,
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
