@@ -2,102 +2,92 @@ import { NextResponse } from "next/server";
 import dbConnect from "@/lib/dbConnect";
 import Worker from "@/models/worker";
 import Attendance from "@/models/attendance";
-import User from "@/models/user"; // <-- IMPORTANT
-import { fcm } from "@/lib/firebaseAdmin";
-import webpush from "web-push";
+import User from "@/models/user";
 
-export async function GET(request) {
+export const dynamic = "force-dynamic";
 
-  // Secure cron
-  const auth = request.headers.get("authorization");
-  if (auth !== `Bearer ${process.env.CRON_SECRET}`) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
-
+export async function GET() {
   await dbConnect();
 
-  // Setup VAPID
-  webpush.setVapidDetails(
-    "mailto:admin@labour-app.com",
-    process.env.VAPID_PUBLIC_KEY,
-    process.env.VAPID_PRIVATE_KEY
-  );
+  // Define today's date range
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
 
-  // Today’s time range
-  const now = new Date();
-  const startOfDay = new Date(now.setHours(0, 0, 0, 0));
-  const endOfDay = new Date(now.setHours(23, 59, 59, 999));
+  const tomorrow = new Date(today);
+  tomorrow.setDate(today.getDate() + 1);
 
-  // STEP 1 → Get all owners based on workers
-  const ownerIds = await Worker.distinct("OwnerId");
+  // Fetch ALL users (every user is an owner)
+  const owners = await User.find();
 
-  ownerIds = ownerIds
-  .filter(id => id)                 // remove null, undefined
-  .map(id => id.toString());        // convert ObjectId → string
+  if (!owners.length) {
+    return NextResponse.json({
+      success: true,
+      message: "No users found.",
+    });
+  }
 
-// Remove duplicates PROPERLY
-  ownerIds = [...new Set(ownerIds)];
+  const results = [];
 
-  for (const ownerId of ownerIds) {
+  for (const owner of owners) {
+    const ownerId = owner._id;
 
-    // STEP 2 → Fetch owner user record
-    const owner = await User.findById(ownerId);
-    if (!owner) continue;
+    // 1️⃣ Count workers owned by this owner
+    const totalWorkers = await Worker.countDocuments({ owner: ownerId });
 
-    // STEP 3 → Fetch all workers under this owner
-    const workers = await Worker.find({ OwnerId: ownerId });
+    // 2️⃣ Count today's attendance for this owner's workers
+    const attendanceToday = await Attendance.countDocuments({
+      owner: ownerId,
+      createdAt: { $gte: today, $lt: tomorrow },
+    });
 
-    let unmarkedWorkers = [];
+    // 3️⃣ Calculate missing count
+    const missing = totalWorkers - attendanceToday;
 
-    // STEP 4 → Check each worker's attendance
-    for (const worker of workers) {
+    console.log(
+      `Owner ${owner.name}: Workers=${totalWorkers}, Attendance=${attendanceToday}, Missing=${missing}`
+    );
 
-      const attendance = await Attendance.findOne({
-        workerId: worker._id,
-        date: { $gte: startOfDay, $lte: endOfDay },
+    // If no workers or no missing attendance → no notification
+    if (totalWorkers === 0 || missing <= 0) {
+      results.push({
+        owner: ownerId,
+        message: "No missing attendance. No notification sent.",
       });
-
-      const didMark = ["present", "absent", "half"].includes(attendance?.status);
-
-      if (!didMark) {
-        unmarkedWorkers.push(worker.name);
-      }
+      continue;
     }
 
-    // If all workers under this owner marked attendance → skip this owner
-    if (unmarkedWorkers.length === 0) continue;
+    // 4️⃣ Send notification ONLY to this owner
+    try {
+      const res = await fetch(
+        `${process.env.NEXTAUTH_URL}/api/send-notification`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            userId: ownerId,
+            title: "Attendance Alert",
+            body: `${missing} workers have not been marked today.`,
+            url: "/attendance",
+          }),
+        }
+      );
 
-    // Notification content
-    const title = "Attendance Pending";
-    const body = `${unmarkedWorkers.length} workers have not marked attendance today.`;
+      const json = await res.json();
 
-    // STEP 5 → Send to OWNER (not workers)
-
-    // Android (FCM token)
-   if (owner.fcmToken) {
-  try {
-    await fcm.send({
-      token: owner.fcmToken,
-      notification: { title, body },
-      webpush: { fcmOptions: { link: "/attendance" } }
-    });
-    console.log("Sent via FCM:", owner._id);
-  } catch (err) {
-    console.error("FCM error:", err.message);
-  }
-} else if (owner.webPushSubscription) {
-  try {
-    await webpush.sendNotification(
-      owner.webPushSubscription,
-      JSON.stringify({ title, body, url: "/attendance" })
-    );
-    console.log("Sent via WebPush:", owner._id);
-  } catch (err) {
-    console.error("WebPush error:", err.message);
-  }
-}
-
+      results.push({
+        owner: ownerId,
+        notification: json,
+      });
+    } catch (err) {
+      results.push({
+        owner: ownerId,
+        error: err.message,
+      });
+    }
   }
 
-  return NextResponse.json({ success: true });
+  return NextResponse.json({
+    success: true,
+    results,
+  });
 }
