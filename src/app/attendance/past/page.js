@@ -201,7 +201,6 @@ export default function AttendanceLastFiveDaysPage() {
 
             <h2 className="text-lg font-semibold text-black mb-4">
               {t("attendance.markAttendance")} — {toDisplayDate(openDateISO)}
-
               <span className="text-gray-600 text-sm ml-2">
                 ({getWeekdayName(openDateISO)})
               </span>
