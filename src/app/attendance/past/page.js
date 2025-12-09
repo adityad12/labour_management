@@ -36,6 +36,12 @@ export default function AttendanceLastFiveDaysPage() {
     return toISODate(d);
   });
 
+  function toDisplayDate(iso) {
+    const [yyyy, mm, dd] = iso.split("-");
+    return `${dd}-${mm}-${yyyy}`;
+  }
+
+
   const [openDateISO, setOpenDateISO] = useState(null);
   const [workersForDay, setWorkersForDay] = useState([]);
   const [modalLoading, setModalLoading] = useState(false);
@@ -175,7 +181,7 @@ export default function AttendanceLastFiveDaysPage() {
               onClick={() => openDate(d)}
               className={`p-3 text-black border rounded-lg ${colorClass}`}
             >
-              {d}
+              {toDisplayDate(d)}
               <div className="text-xs text-gray-700">{marked}/{total}</div>
             </button>
           );
@@ -194,7 +200,8 @@ export default function AttendanceLastFiveDaysPage() {
             </button>
 
             <h2 className="text-lg font-semibold text-black mb-4">
-              {t("attendance.markAttendance")} — {openDateISO}
+              {t("attendance.markAttendance")} — {toDisplayDate(openDateISO)}
+
               <span className="text-gray-600 text-sm ml-2">
                 ({getWeekdayName(openDateISO)})
               </span>
