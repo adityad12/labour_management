@@ -189,7 +189,7 @@
   },
 
   "attendance": {
-    "title": "Mark Attendance",
+    "title": "Attendance",
     "markPresent": "Mark Present",
     "markAbsent": "Mark Absent",
     "present": "Present",
