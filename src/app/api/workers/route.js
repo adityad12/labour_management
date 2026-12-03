@@ -1,32 +1,22 @@
 // src/app/api/workers/route.js
 import { NextResponse } from "next/server";
-import { getToken } from "next-auth/jwt";
 import dbConnect from "@/lib/dbConnect";
 import Worker from "@/models/worker";
 import BorrowTransaction from "@/models/borrowTransaction";
 
 import RecentActivity from "@/models/recentActivity"; // ✅ import
+import { getOwnerId, unauthorized } from "@/lib/session";
 
-const secret = process.env.NEXTAUTH_SECRET;
 
 export async function GET(req) {
   try {
     await dbConnect();
 
-    const token = await getToken({
-      req,
-      secret,
-      secureCookie: process.env.NODE_ENV === "production",
-    });
+    const ownerId = await getOwnerId(req);
 
-    if (!token?.sub) {
-      return NextResponse.json(
-        { success: false, error: "Unauthorized" },
-        { status: 401 }
-      );
-    }
+    if (!ownerId) return unauthorized();
 
-    const workers = await Worker.find({ OwnerId: token.id })
+    const workers = await Worker.find({ OwnerId: ownerId })
       .sort({ createdAt: 1 })
       .lean();
 
@@ -46,21 +36,12 @@ export async function POST(req) {
   try {
     await dbConnect();
 
-    const token = await getToken({
-      req,
-      secret,
-      secureCookie: process.env.NODE_ENV === "production",
-    });
+    const ownerId = await getOwnerId(req);
+    if (!ownerId) return unauthorized();
 
-    if (!token?.sub) {
-      return NextResponse.json(
-        { success: false, error: "Unauthorized" },
-        { status: 401 }
-      );
-    }
-
-    const { firstName, lastName, phone, wageType, wageAmount, borrowedAmount } =
+    const { firstName, lastName, phone: rawPhone, wageType, wageAmount, borrowedAmount } =
       await req.json();
+    const phone = rawPhone ? String(rawPhone).replace(/\s+/g, "") : null;
 
     if (!firstName || !lastName || !wageType || !wageAmount) {
       return NextResponse.json(
@@ -85,7 +66,7 @@ export async function POST(req) {
 
     // ✅ Create Worker
     const newWorker = await Worker.create({
-      OwnerId: token.id,
+      OwnerId: ownerId,
       firstName,
       lastName,
       phone,
@@ -96,7 +77,7 @@ export async function POST(req) {
 
         // ✅ Log activity
     await RecentActivity.create({
-      ownerId: token.id,
+      ownerId: ownerId,
       workerId: newWorker._id,
       type: "worker_added",
       note: `Added ${firstName} ${lastName}`,
@@ -105,7 +86,7 @@ export async function POST(req) {
     // ✅ If borrowedAmount > 0, create a borrow transaction
     if (borrowed > 0) {
       await BorrowTransaction.create({
-        ownerId: token.id,
+        ownerId: ownerId,
         workerId: newWorker._id,
         type: "borrow",
         amount: borrowed,

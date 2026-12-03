@@ -1,230 +1,141 @@
-'use client';
-import React, { useState, useEffect } from "react";
+"use client";
+import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
-import { PencilIcon, TrashIcon, PlusIcon } from "@heroicons/react/24/solid";
-import ActionButton from "@/app/components/ActionButton";
+import { UsersIcon } from "@heroicons/react/24/outline";
 import { useTranslation } from "react-i18next";
+import toast from "react-hot-toast";
+import { Avatar, Button, Card, ConfirmDialog, EmptyState, Loading, Notice, PageHeader, RowMenu, cx } from "@/app/components/ui";
+import { formatINR } from "@/lib/format";
+import { netBalance } from "@/lib/wages";
 
 export default function Workers() {
   const [workers, setWorkers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-  const [actionMode, setActionMode] = useState("detail"); // "edit" | "delete" | "detail"
-  const [loadingWorker, setLoadingWorker] = useState(null); // currently loading worker
-  const [globalDeleting, setGlobalDeleting] = useState(false); // 🔥 new state for delete overlay
+  const [toArchive, setToArchive] = useState(null); // worker awaiting confirmation
+  const [archiving, setArchiving] = useState(false);
   const router = useRouter();
-  const { data: session, status } = useSession();
-  const {t} = useTranslation();
+  const { status } = useSession();
+  const { t } = useTranslation();
 
-  // Redirect if unauthenticated
   useEffect(() => {
     if (status === "unauthenticated") router.push("/");
   }, [status, router]);
 
-  // Fetch workers
   useEffect(() => {
-    if (status === "authenticated") {
-      async function fetchWorkers() {
-        try {
-          const res = await fetch("/api/workers", { method: "GET", credentials: "include" });
-          if (!res.ok) throw new Error("Failed to fetch workers");
-          const data = await res.json();
-          if (data.success) setWorkers(data.workers);
-        } catch (err) {
-          setError(err.message || "Something went wrong");
-        } finally {
-          setLoading(false);
-        }
-      }
-      fetchWorkers();
-    }
+    if (status !== "authenticated") return;
+    fetch("/api/workers", { credentials: "include" })
+      .then((res) => {
+        if (!res.ok) throw new Error("Failed to fetch workers");
+        return res.json();
+      })
+      .then((data) => data.success && setWorkers(data.workers))
+      .catch((err) => setError(err.message || "Something went wrong"))
+      .finally(() => setLoading(false));
   }, [status]);
 
-
-  const handleEditWorker = (id) => {
-    setLoadingWorker(id);
-    router.push(`/workers/edit/${id}`);
-  };
-
-  const handleDeleteWorker = async (id) => {  
-    if (!confirm(t("workers.deleteConfirm"))) return;
-
+  // Archive = the old "delete" action (moves the worker to Archive).
+  const archiveWorker = async () => {
+    const id = toArchive._id;
+    setArchiving(true);
     try {
-      setGlobalDeleting(true); // 🔥 show overlay
-      setLoadingWorker(id);
-
       const res = await fetch(`/api/workers/archive-delete/${id}`, { method: "POST" });
       const data = await res.json();
-
       if (res.ok && data.success) {
-        setWorkers(workers.filter((w) => w._id !== id));
-        alert(t("workers.archivedAndDeleted"));
+        setWorkers((prev) => prev.filter((w) => w._id !== id));
+        toast.success(t("workers.archivedAndDeleted"));
       } else {
-        alert(data.message || "Failed to archive and delete worker");
+        toast.error(data.message || "Failed to archive and delete worker");
       }
     } catch (err) {
-      alert("Something went wrong: " + err.message);
+      toast.error("Something went wrong: " + err.message);
     } finally {
-      setGlobalDeleting(false); // 🔥 hide overlay
-      setLoadingWorker(null);
+      setArchiving(false);
+      setToArchive(null);
     }
   };
 
-  
-
-  if (status === "loading" || loading) return <p className="text-black">Loading workers...</p>;
-  if (error) return <p className="text-black">Error: {error}</p>;
+  if (status === "loading" || loading) return <Loading />;
+  if (error) return <Notice tone="error">Error: {error}</Notice>;
 
   return (
-    <div className="relative">
-      {/* 🔥 Global overlay when deleting */}
-      {globalDeleting && (
-        <div className="fixed inset-0 bg-black/40 backdrop-blur-sm flex flex-col items-center justify-center z-50">
-          <div className="w-10 h-10 border-4 border-white border-t-transparent rounded-full animate-spin mb-4"></div>
-          <p className="text-white font-semibold text-lg">Deleting worker...</p>
-        </div>
-      )}
+    <div>
+      <PageHeader
+        title={t("workers.workerList")}
+        description={workers.length > 0 ? `${workers.length} · ${t("workers.clickToViewDetails")}` : undefined}
+        actions={<Button href="/workers/add">+ {t("workers.addWorker")}</Button>}
+      />
 
       {workers.length === 0 ? (
-        <div className="bg-white text-black border-black shadow rounded-lg p-4 flex flex-col justify-center my-5 items-center h-32">
-          <li className="text-black list-none mb-3">No workers found.</li>
-          <ActionButton onClick={() => router.push("/workers/add")} label="Add Worker" />
-        </div>
+        <EmptyState icon={UsersIcon} title={t("common.noWorker")} action={<Button href="/workers/add">{t("workers.addWorker")}</Button>} />
       ) : (
-        <>
-          {/* Heading with global buttons */}
-          <div className="flex items-center justify-between mb-4 flex-wrap">
-            <h1 className="text-2xl font-bold text-black flex-shrink">{t("workers.workerList")}</h1>
-            <div className="flex gap-2 mt-2 sm:mt-0">
-              <button
-                onClick={() => router.push("/workers/add")}
-                className="p-2 bg-green-600 rounded hover:bg-green-700 flex items-center gap-1"
-                title="Add Worker"
-              >
-                <PlusIcon className="w-6 h-6 text-white" /> 
-              </button>
-              <button
-                onClick={() => setActionMode(actionMode === "edit" ? "detail" : "edit")}
-                className={`p-2 bg-gray-100 rounded hover:bg-gray-200 ${actionMode === "edit" ? "bg-gray-300" : ""}`}
-                title="Edit Worker"
-              >
-                <PencilIcon className="w-6 h-6 text-blue-600" />
-              </button>
-              <button
-                onClick={() => setActionMode(actionMode === "delete" ? "detail" : "delete")}
-                className={`p-2 bg-gray-100 rounded hover:bg-gray-200 ${actionMode === "delete" ? "bg-gray-300" : ""}`}
-                title="Delete Worker"
-              >
-                <TrashIcon className="w-6 h-6 text-red-600" />
-              </button>
-            </div>
+        <Card className="overflow-hidden">
+          {/* Column headings (desktop) */}
+          <div className="hidden grid-cols-[1fr_7rem_7rem_7rem_2.5rem] gap-4 border-b border-line px-4 py-2.5 text-xs font-medium text-faint sm:grid">
+            <span>{t("workers.workerName")}</span>
+            <span className="text-right">{t("workers.dueSalary")}</span>
+            <span className="text-right">{t("workers.borrowed")}</span>
+            <span className="text-right">{t("workers.currentBalance")}</span>
+            <span />
           </div>
-
-          {actionMode === "detail" ? (
-          <p className="mb-2 font-semibold text-gray-600">
-            {t("workers.clickToViewDetails")}
-          </p>
-        ) : (
-          <p
-            className={`mb-2 font-semibold ${
-              actionMode === "edit"
-                ? "text-blue-600"
-                : actionMode === "delete"
-                ? "text-red-600"
-                : "text-green-600"
-            }`}
-              >
-                {actionMode === "edit"
-                  ? t("workers.clickToEdit")
-                  : t("workers.clickToDelete")}
-              </p>
-            )}
-
-
-          {/* Workers Grid */}
-          <ul className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <ul className="divide-y divide-line">
             {workers.map((worker) => {
-  const borrowed = worker.borrowedAmount || 0;
-  const due = worker.dueSalary || 0;
+              const { abs, workerOwes } = netBalance(worker);
+              return (
+                <li
+                  key={worker._id}
+                  onClick={() => router.push(`/workers/${worker._id}`)}
+                  className="grid cursor-pointer grid-cols-[1fr_auto] items-center gap-x-4 gap-y-1 px-4 py-3 transition-colors hover:bg-subtle sm:grid-cols-[1fr_7rem_7rem_7rem_2.5rem]"
+                >
+                  <div className="flex min-w-0 items-center gap-3">
+                    <Avatar first={worker.firstName} last={worker.lastName} />
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-medium text-ink">
+                        {worker.firstName} {worker.lastName}
+                      </p>
+                      <p className="truncate text-xs text-faint">{worker.phone || "—"}</p>
+                    </div>
+                  </div>
 
-  const diff = borrowed - due;       // + = owes, - = needs to receive
-  const absDiff = Math.abs(diff);
+                  {/* Mobile: one compact line under the name */}
+                  <div className="col-start-1 row-start-2 pl-12 text-xs text-muted sm:hidden">
+                    {t("workers.dueSalary")} <span className="text-warn">{formatINR(worker.dueSalary)}</span> · {t("workers.borrowed")} <span className="text-bad">{formatINR(worker.borrowedAmount)}</span>
+                  </div>
 
-  const colorClass =
-    diff > 0
-      ? "text-red-600"     // owes money
-      : "text-green-600";  // receives or balanced
+                  <span className="hidden text-right text-sm tabular-nums text-warn sm:block">{formatINR(worker.dueSalary)}</span>
+                  <span className="hidden text-right text-sm tabular-nums text-bad sm:block">{formatINR(worker.borrowedAmount)}</span>
+                  <span className={cx("hidden text-right text-sm font-medium tabular-nums sm:block", workerOwes ? "text-bad" : "text-good")}>
+                    {formatINR(abs)}
+                  </span>
 
-  return (
-    <li
-      key={worker._id}
-      className={`bg-white p-4 border border-black rounded shadow text-black flex flex-col justify-between h-32 relative cursor-pointer hover:bg-gray-100 ${
-        loadingWorker === worker._id ? "opacity-70 pointer-events-none" : ""
-      }`}
-      onClick={() => {
-        if (globalDeleting) return; // block clicks while deleting
-        if (actionMode === "edit") handleEditWorker(worker._id);
-        else if (actionMode === "delete") handleDeleteWorker(worker._id);
-        else {
-          setLoadingWorker(worker._id);
-          router.push(`/workers/${worker._id}`);
-        }
-      }}
-    >
-      <div>
-        <div className="font-semibold">
-          {worker.firstName} {worker.lastName}
-        </div>
-
-        <div className="text-black">
-          {t("workers.dueSalary")}: ₹{due}
-        </div>
-
-        <div className="text-black">
-          {t("workers.borrowed")}: ₹{borrowed}
-        </div>
-
-        {/* ✅ CURRENT BALANCE */}
-        <div className={`font-medium ${colorClass}`}>
-          {t("workers.currentBalance")}: ₹{absDiff.toLocaleString()}
-        </div>
-      </div>
-
-      {/* Spinner overlay for individual card */}
-      {loadingWorker === worker._id && (
-        <div className="absolute inset-0 flex items-center justify-center bg-white/70 rounded">
-          <div className="w-6 h-6 border-2 border-blue-600 border-t-transparent rounded-full animate-spin"></div>
-        </div>
-      )}
-
-      {/* Show action icon on top-right only if global actionMode is active */}
-      {actionMode !== "detail" && (
-        <div className="absolute top-2 right-2">
-          {actionMode === "edit" ? (
-            <button
-              className="p-1 bg-blue-100 rounded hover:bg-blue-200"
-              title="Edit Worker"
-            >
-              <PencilIcon className="w-5 h-5 text-blue-600" />
-            </button>
-          ) : (
-            <button
-              className="p-1 bg-red-100 rounded hover:bg-red-200"
-              title="Delete Worker"
-            >
-              <TrashIcon className="w-5 h-5 text-red-600" />
-            </button>
-          )}
-        </div>
-      )}
-    </li>
-  );
-})}
-
+                  <div className="col-start-2 row-span-2 row-start-1 flex justify-end sm:col-start-auto sm:row-span-1 sm:row-start-auto">
+                    <RowMenu
+                      items={[
+                        { label: t("common.edit"), onClick: () => router.push(`/workers/edit/${worker._id}`) },
+                        { label: t("archive.title"), onClick: () => setToArchive(worker), danger: true },
+                      ]}
+                    />
+                  </div>
+                </li>
+              );
+            })}
           </ul>
-        </>
+        </Card>
       )}
+
+      <ConfirmDialog
+        open={!!toArchive}
+        danger
+        loading={archiving}
+        title={toArchive ? `${toArchive.firstName} ${toArchive.lastName}` : ""}
+        confirmLabel={t("archive.title")}
+        cancelLabel={t("common.cancel")}
+        onConfirm={archiveWorker}
+        onCancel={() => setToArchive(null)}
+      >
+        {t("workers.deleteConfirm")}
+      </ConfirmDialog>
     </div>
   );
 }

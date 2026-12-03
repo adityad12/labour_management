@@ -1,14 +1,45 @@
 "use client";
+// Pay salary, or repay a loan out of salary.
+
 import { useEffect, useState } from "react";
 import { useSession } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import { useTranslation } from "react-i18next";
+import {
+  Button,
+  Card,
+  ConfirmDialog,
+  Field,
+  Input,
+  List,
+  ListItem,
+  Loading,
+  Notice,
+  PageHeader,
+  Segmented,
+  Select,
+  Stat,
+} from "@/app/components/ui";
+import ActivityIcon from "@/app/components/ActivityIcon";
+import { formatDateTime, formatINR } from "@/lib/format";
+import { maxRepayFromSalary } from "@/lib/wages";
+
+function describeSalaryTx(a) {
+  const name = a.workerId ? `${a.workerId.firstName} ${a.workerId.lastName}` : "Worker"; // worker may be deleted
+  if (a.note?.startsWith("Attendance marked")) {
+    const statusText = a.note.split(": ")[1] || "";
+    const display = statusText.toLowerCase() === "half" ? "Half Day" : statusText;
+    return { kind: "earned", text: `${name} earned (Attendance marked: ${display}) (Pending Payout)` };
+  }
+  if (a.type === "debit") return { kind: "paid", text: `Paid to ${name} (${a.note})` };
+  return { kind: "earned", text: `${name} earned (${a.note})` };
+}
 
 export default function SalaryPage() {
   const [workers, setWorkers] = useState([]);
   const [selectedWorker, setSelectedWorker] = useState("");
   const [amount, setAmount] = useState("");
-  const [message, setMessage] = useState("");
+  const [message, setMessage] = useState({ tone: "info", text: "" });
   const [duePayment, setDuePayment] = useState(null);
   const [dueBorrow, setDueBorrow] = useState(null);
   const [activities, setActivities] = useState([]);
@@ -16,16 +47,13 @@ export default function SalaryPage() {
   const [refresh, setRefresh] = useState(false);
   const [todaysAttendance, setTodaysAttendance] = useState([]);
   const [loading, setLoading] = useState(false);
-  const [mode, setMode] = useState("salary")
-
-  const{t} = useTranslation();
+  const [mode, setMode] = useState("salary"); // "salary" | "repay"
+  const { t } = useTranslation();
 
   const [loadingWorkers, setLoadingWorkers] = useState(true);
   const [workersError, setWorkersError] = useState("");
-
   const [loadingDue, setLoadingDue] = useState(false);
   const [dueError, setDueError] = useState("");
-
   const [loadingActivities, setLoadingActivities] = useState(true);
   const [activitiesError, setActivitiesError] = useState("");
 
@@ -33,52 +61,39 @@ export default function SalaryPage() {
   const [pendingPaymentAmount, setPendingPaymentAmount] = useState(0);
 
   const router = useRouter();
-  const { data: session, status } = useSession(); 
+  const { status } = useSession();
 
-  // Redirect unauthenticated users
   useEffect(() => {
     if (status === "unauthenticated") router.push("/owner/login");
   }, [status, router]);
 
-useEffect(() => {
-  // reset when mode OR worker changes
-  setAmount("");
-}, [mode, selectedWorker]);
-  
-  const toggleMode = () => {
-    setMode((prev) => (prev === "salary" ? "repay" : "salary"));
-  };
-
-  // Fetch all workers
+  // Reset the amount when mode or worker changes.
   useEffect(() => {
+    setAmount("");
+    setMessage({ tone: "info", text: "" });
+  }, [mode, selectedWorker]);
+
+  useEffect(() => {
+    if (status !== "authenticated") return;
     setLoadingWorkers(true);
-    setWorkersError("");
     fetch("/api/workers", { credentials: "include" })
       .then((res) => res.json())
-      .then((data) => {
-        if (data.success) setWorkers(data.workers);
-        else setWorkersError("Failed to load workers");
-      })
+      .then((data) => (data.success ? setWorkers(data.workers) : setWorkersError("Failed to load workers")))
       .catch((err) => setWorkersError(err.message || "Something went wrong"))
       .finally(() => setLoadingWorkers(false));
-  }, []);
+  }, [status]);
 
-  // Fetch single worker’s latest due payment
   async function refreshWorkerDue(workerId) {
     try {
       setLoadingDue(true);
+      setDueError("");
       const res = await fetch(`/api/workers/${workerId}`, { credentials: "include" });
       if (!res.ok) throw new Error("Failed to fetch worker");
       const data = await res.json();
-      if (data.success) {
-        setDuePayment(data.worker.dueSalary);
-        setDueBorrow(data.worker.borrowedAmount)
-        setWorkers(prev =>
-          prev.map(w => (w._id === workerId ? data.worker : w))
-        );
-      } else {
-        setDueError("Worker not found");
-      }
+      if (!data.success) throw new Error("Worker not found");
+      setDuePayment(data.worker.dueSalary);
+      setDueBorrow(data.worker.borrowedAmount);
+      setWorkers((prev) => prev.map((w) => (w._id === workerId ? data.worker : w)));
     } catch (err) {
       setDueError(err.message || "Error fetching worker");
     } finally {
@@ -86,47 +101,38 @@ useEffect(() => {
     }
   }
 
-  // Update due payment whenever a worker is selected
   useEffect(() => {
     if (!selectedWorker) {
       setDuePayment(null);
+      setDueBorrow(null);
       return;
     }
     refreshWorkerDue(selectedWorker);
   }, [selectedWorker]);
 
-  // Fetch recent activities
   useEffect(() => {
+    if (status !== "authenticated") return;
     setLoadingActivities(true);
     setActivitiesError("");
-    const fetchLimit = limit === "all" ? "all" : limit;
-    fetch(`/api/salary/recent?limit=${fetchLimit}`, { credentials: "include" })
-
+    fetch(`/api/salary/recent?limit=${limit}`, { credentials: "include" })
       .then((res) => res.json())
-      .then((data) => {
-        if (data.success) setActivities(data.recent);
-        else setActivitiesError("Failed to load recent activities");
-      })
+      .then((data) => (data.success ? setActivities(data.recent) : setActivitiesError("Failed to load recent activities")))
       .catch((err) => setActivitiesError(err.message || "Something went wrong"))
       .finally(() => setLoadingActivities(false));
-  }, [limit, refresh]);
+  }, [limit, refresh, status]);
 
-  // Fetch today's attendance
   useEffect(() => {
+    if (status !== "authenticated") return;
     fetch("/api/attendance/today", { credentials: "include" })
       .then((res) => res.json())
-      .then((data) => {
-        if (data.success) setTodaysAttendance(data.attendance);
-        else setTodaysAttendance([]);
-      })
+      .then((data) => setTodaysAttendance(data.success ? data.attendance : []))
       .catch(() => setTodaysAttendance([]));
-  }, [refresh]);
+  }, [refresh, status]);
 
-  // Handle salary payment
+  // ---- Pay salary
   async function handlePay(e) {
     e.preventDefault();
-    setMessage("");
-
+    setMessage({ tone: "info", text: "" });
     if (!selectedWorker || !amount) return;
 
     const paymentAmount = Number(amount);
@@ -134,300 +140,216 @@ useEffect(() => {
     if (!worker) return;
 
     const remainingDue = (duePayment || 0) - paymentAmount;
+    const hasAttendanceToday = todaysAttendance.some((r) => r.workerId === selectedWorker);
 
-    const hasAttendanceToday = todaysAttendance.some(
-      (record) => record.workerId === selectedWorker
-    );
-
+    // Warn before leaving less than one day's wage unpaid (same rule as before).
     if (hasAttendanceToday && remainingDue > 0 && remainingDue < worker.wageAmount) {
       setPendingPaymentAmount(paymentAmount);
       setShowWarning(true);
       return;
     }
-
     await proceedPayment(paymentAmount);
   }
 
-  // Execute salary payment
   async function proceedPayment(paymentAmount) {
-    setMessage("");
+    setMessage({ tone: "info", text: "" });
     setLoading(true);
     try {
       const res = await fetch("/api/salary/pay", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
-        body: JSON.stringify({
-          workerId: selectedWorker,
-          amount: paymentAmount,
-          lockAttendance: true
-        }),
+        body: JSON.stringify({ workerId: selectedWorker, amount: paymentAmount }),
       });
       const data = await res.json();
-      setLoading(false);
       if (data.success) {
-        setMessage(`✅ Paid ₹${paymentAmount} successfully`);
         setAmount("");
-
-        // 🔹 Refresh due payment for selected worker
         await refreshWorkerDue(selectedWorker);
-
-        setRefresh(prev => !prev);
+        setMessage({ tone: "success", text: `✅ Paid ${formatINR(paymentAmount)} successfully` });
+        setRefresh((p) => !p);
       } else {
-        setMessage(`❌ ${data.error}`);
+        setMessage({ tone: "error", text: `❌ ${data.error}` });
       }
     } catch (err) {
-      setMessage(`❌ ${err.message || "Server error"}`);
+      setMessage({ tone: "error", text: `❌ ${err.message || "Server error"}` });
     } finally {
+      // Bug fix: on a network error `loading` was never reset, leaving the
+      // pay button disabled until the page was reloaded.
+      setLoading(false);
       setShowWarning(false);
     }
   }
 
+  // ---- Repay a loan from salary
+  const maxRepay = maxRepayFromSalary({ borrowedAmount: dueBorrow ?? 0, dueSalary: duePayment ?? 0 });
+
   const handleRepay = async (e) => {
-  e.preventDefault();
-  if (!selectedWorker) {
-    setWorkersError("Please select a worker");
-    return;
-  }
-
-  if (!amount || Number(amount) <= 0) {
-    setDueError("Please enter a valid amount");
-    return;
-  }
-
-  // ✅ Check: Cannot repay more than borrowed
-  if (Number(amount) > (dueBorrow ?? 0)) {
-    setMessage("Amount cannot exceed Borrowed Amount");
-    return;
-  }
-
-  setLoading(true);
-  setDueError(null);
-  try {
-    const res = await fetch(`/api/salary/repay/${selectedWorker}`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ amount: Number(amount) }),
-    });
-
-    const data = await res.json();
-
-    if (!res.ok) {
-      throw new Error(data.message || "Failed to repay");
+    e.preventDefault();
+    setMessage({ tone: "info", text: "" });
+    // Bug fix: these errors used to go into workersError/dueError, which
+    // replaced the worker dropdown / due box with the error text.
+    if (!selectedWorker) return setMessage({ tone: "error", text: "Please select a worker" });
+    if (!amount || Number(amount) <= 0) return setMessage({ tone: "error", text: "Please enter a valid amount" });
+    // Bug fix: the limit only checked the loan; repaying from salary also
+    // can't exceed the salary that's due.
+    if (Number(amount) > maxRepay) {
+      return setMessage({ tone: "error", text: `Amount cannot exceed ${formatINR(maxRepay)}` });
     }
 
-    // ✅ Update UI after repayment
-    setMessage(data.message);
-    setDuePayment(null); // force refresh
-    setAmount("");    
-    
-    await refreshWorkerDue(selectedWorker)
-    setRefresh(prev => !prev);
-  } catch (err) {
-    console.error("Repay error:", err);
-    setDueError(err.message || "Something went wrong");
-  } finally {
-    setLoading(false);
-  }
-};
+    setLoading(true);
+    try {
+      const res = await fetch(`/api/salary/repay/${selectedWorker}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ amount: Number(amount) }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.message || "Failed to repay");
+      setAmount("");
+      await refreshWorkerDue(selectedWorker);
+      setMessage({ tone: "success", text: data.message });
+      setRefresh((p) => !p);
+    } catch (err) {
+      console.error("Repay error:", err);
+      setMessage({ tone: "error", text: err.message || "Something went wrong" });
+    } finally {
+      setLoading(false);
+    }
+  };
 
-
+  if (status === "loading") return <Loading />;
 
   return (
-    <div className="max-w-2xl mx-auto p-6">
-      {/* Pay Salary */}
-      <div className="p-6 bg-white shadow rounded-lg mb-8">
-        <h1 className="text-xl font-bold mb-4 text-black">{t("payout.title")}</h1>
-        <form onSubmit={mode === "repay" ? handleRepay : handlePay} className="space-y-4">
-          {loadingWorkers ? (
-            <p className="text-black">Loading workers...</p>
-          ) : workersError ? (
-            <p className="text-red-600">{workersError}</p>
-          ) : (
-            <select
-              value={selectedWorker}
-              onChange={(e) => setSelectedWorker(e.target.value)}
-              className="w-full border border-gray-400 p-2 rounded text-black"
-              required
-            >
-              <option value="">{t("borrow.selectWorker")}</option>
-              {workers.map((w) => (
-                <option key={w._id} value={w._id}>
-                  {w.firstName} {w.lastName}
-                </option>
-              ))}
-            </select>
-          )}
+    <div className="mx-auto max-w-2xl space-y-8">
+      <PageHeader title={t("payout.title")} />
 
-          {loadingDue ? (
-            <p className="text-black">{t("payout.checkingDue")}...</p>
-          ) : dueError ? (
-            <p className="text-red-600">{dueError}</p>
-          ) : duePayment !== null ? (
-            <div className="w-full p-2 border border-gray-300 rounded bg-gray-100 text-black">
-              <span className="font-semibold">{t("payout.duePayment")}: </span>₹{duePayment}
-            </div>
-          ) : null}
+      <Card className="p-5 sm:p-6">
+        <Segmented
+          className="mb-6 w-full"
+          value={mode}
+          onChange={setMode}
+          options={[
+            { value: "salary", label: t("payout.paySalary") },
+            { value: "repay", label: t("payout.repayBorrowedMoney") },
+          ]}
+        />
 
-          {mode === "repay" && (
-            loadingDue ? (
-              <p className="text-black">{t("payout.currentBorrowedAmount")}...</p>
+        <form onSubmit={mode === "repay" ? handleRepay : handlePay} className="space-y-5">
+          <Field label={t("borrow.selectWorker")} htmlFor="worker">
+            {loadingWorkers ? (
+              <Loading />
+            ) : workersError ? (
+              <Notice tone="error">{workersError}</Notice>
+            ) : (
+              <Select id="worker" value={selectedWorker} onChange={(e) => setSelectedWorker(e.target.value)} required>
+                <option value="">{t("borrow.selectWorker")}</option>
+                {workers.map((w) => (
+                  <option key={w._id} value={w._id}>
+                    {w.firstName} {w.lastName}
+                  </option>
+                ))}
+              </Select>
+            )}
+          </Field>
+
+          {selectedWorker &&
+            (loadingDue ? (
+              <p className="text-muted">{t("payout.checkingDue")}…</p>
             ) : dueError ? (
-              <p className="text-red-600">{dueError}</p>
+              <Notice tone="error">{dueError}</Notice>
             ) : duePayment !== null ? (
-              <div className="w-full p-2 border border-gray-300 rounded bg-gray-100 text-black">
-                <span className="font-semibold">{t("payout.dueLoan")}: </span>₹{dueBorrow}
+              <div className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-line bg-line">
+                <Stat className="bg-surface p-3" label={t("payout.duePayment")} value={formatINR(duePayment)} tone="warn" />
+                <Stat className="bg-surface p-3" label={t("payout.dueLoan")} value={formatINR(dueBorrow)} tone="bad" />
               </div>
-            ) : null
-          )}
+            ) : null)}
 
-          {mode === "repay" ? (
-            <div className="flex space-x-2">
-              <input
+          <Field label={t("payout.amount")} htmlFor="amount" hint={mode === "repay" && selectedWorker ? `Max ${formatINR(maxRepay)}` : undefined}>
+            <div className="flex gap-2">
+              <Input
+                id="amount"
                 type="number"
-                placeholder={t("payout.amount")}
+                inputMode="numeric"
+                placeholder="₹"
                 value={amount}
                 onChange={(e) => setAmount(e.target.value)}
-                className="flex-1 border border-gray-400 p-2 rounded text-black"
                 required
                 min="1"
-                max={duePayment ?? undefined}
+                max={(mode === "repay" ? maxRepay : duePayment) ?? undefined}
+                className="text-base font-medium"
               />
-              <button
-                type="button"
-                onClick={() => setAmount(duePayment ?? 0)}
-                className="px-3 py-2 bg-gray-200 text-black rounded hover:bg-gray-300"
+              <Button
+                variant="secondary"
+                className="h-11 shrink-0"
+                disabled={!selectedWorker || duePayment === null}
+                onClick={() => setAmount(String(mode === "repay" ? maxRepay : duePayment ?? 0))}
               >
                 100%
-              </button>
+              </Button>
             </div>
-          ) : (
-            <input
-              type="number"
-              placeholder={t("common.amount")}
-              value={amount}
-              onChange={(e) => setAmount(e.target.value)}
-              className="w-full border border-gray-400 p-2 rounded text-black"
-              required
-              min="1"
-              max={duePayment ?? undefined}
-            />
-          )}
+          </Field>
 
-          <button
-            type="submit"
-            disabled={loading}
-            className={`w-full  text-white p-2 rounded-lg transition 
-                       disabled:opacity-50 disabled:cursor-not-allowed
-                       ${mode === "repay" ? "bg-blue-600 hover:bg-blue-700" : "bg-green-600 hover:bg-green-700"}`}
-          >{mode === "salary"
-          ? loading
-            ? t("payout.paying")
-            : t("payout.paySalary")
-          : loading
-            ? t("payout.repaying")
-            : t("payout.repayBorrowedMoney")}
+          <Notice tone={message.tone}>{message.text}</Notice>
 
-            
-          </button>
+          <Button type="submit" size="lg" block loading={loading}>
+            {mode === "salary"
+              ? loading ? t("payout.paying") : t("payout.paySalary")
+              : loading ? t("payout.repaying") : t("payout.repayBorrowedMoney")}
+          </Button>
         </form>
+      </Card>
 
-        {message && <p className="mt-4 text-center text-black">{message}</p>}
-
-      </div>
-        <div className="w-full flex justify-end mb-8">
-  <button
-    type="button"
-    onClick={toggleMode}
-    className={`text-white px-4 py-2 rounded-lg transition 
-      disabled:opacity-50 disabled:cursor-not-allowed
-      ${mode === "salary" ? "bg-blue-600 hover:bg-blue-700" : "bg-green-600 hover:bg-green-700"}`}
-  >
-    {mode === "salary" ? t("payout.repay") : t("payout.paySalary")}
-
-  </button>
-</div>
-
-
-
-
-      {/* Recent Activity */}
-      <div className="p-6 bg-white shadow rounded-lg">
-        <div className="flex items-center justify-between mb-4">
-          <h2 className="text-lg font-semibold text-black">{t("payout.recentSalaryTransactions")}</h2>
-          <select
-            value={limit}
-            onChange={(e) =>
-              setLimit(e.target.value === "all" ? "all" : Number(e.target.value))
-            }
-            className="border border-gray-400 rounded p-1 text-black"
-          >
-            {[5, 10, 20, 50, "all"].map((val) => (
-              <option key={val} value={val}>
-                {val === "all" ? "All" : val}
+      {/* Recent salary transactions */}
+      <section>
+        <div className="mb-3 flex items-center justify-between gap-3">
+          <h2 className="text-sm font-medium text-muted">{t("payout.recentSalaryTransactions")}</h2>
+          <Select className="!h-8 !w-20 !text-sm" value={limit} onChange={(e) => setLimit(e.target.value === "all" ? "all" : Number(e.target.value))} aria-label={t("workers.show")}>
+            {[5, 10, 20, 50, "all"].map((v) => (
+              <option key={v} value={v}>
+                {v === "all" ? t("common.all") : v}
               </option>
             ))}
-          </select>
+          </Select>
         </div>
 
         {loadingActivities ? (
-          <p className="text-center text-black">Loading activities...</p>
+          <Loading />
         ) : activitiesError ? (
-          <p className="text-center text-red-600">{activitiesError}</p>
+          <Notice tone="error">{activitiesError}</Notice>
         ) : activities.length === 0 ? (
-          <p className="text-center text-gray-500">{t("common.noActivity")}</p>
+          <Card className="p-5 text-sm text-faint">{t("common.noActivity")}</Card>
         ) : (
-          <ul className="bg-white text-black border border-black shadow rounded-lg divide-y">
-            {activities.map((a) => (
-              <li key={a._id} className="p-4">
-                <p>
-                  {a.note && a.note.startsWith("Attendance marked")
-                    ? (() => {
-                        const statusText = a.note.split(": ")[1];
-                        const displayStatus =
-                          statusText.toLowerCase() === "half" ? "Half Day" : statusText;
-                        return `${a.workerId.firstName} ${a.workerId.lastName} earned ₹${a.amount} (Attendance marked: ${displayStatus}) (Pending Payout)`;
-                      })()
-                    : a.type === "debit"
-                    ? `Paid ₹${a.amount} to ${a.workerId.firstName} ${a.workerId.lastName} (${a.note})`
-                    : `${a.workerId.firstName} ${a.workerId.lastName} earned ₹${a.amount} (${a.note})`}
-                </p>
-                <div className="text-sm text-gray-500">
-                  {new Date(a.date).toLocaleString("en-IN", {
-                    dateStyle: "medium",
-                    timeStyle: "short",
-                  })}
-                </div>
-              </li>
-            ))}
-          </ul>
+          <List>
+            {activities.map((a) => {
+              const { kind, text } = describeSalaryTx(a);
+              return (
+                <ListItem key={a._id} className="flex items-center gap-3">
+                  <ActivityIcon kind={kind} />
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm text-ink">{text}</p>
+                    <p className="text-xs text-faint">{formatDateTime(a.date)}</p>
+                  </div>
+                  <p className={`shrink-0 text-sm font-medium tabular-nums ${a.type === "debit" ? "text-info" : "text-warn"}`}>
+                    {formatINR(a.amount)}
+                  </p>
+                </ListItem>
+              );
+            })}
+          </List>
         )}
-      </div>
+      </section>
 
-      {/* ⚠️ Warning Modal */}
-      {showWarning && (
-        <div className="fixed inset-0 flex items-center justify-center z-50">
-          <div className="bg-white p-6 rounded-lg shadow-xl max-w-sm text-center">
-            <p className="mb-4 text-black">
-              {t("payout.remainingDueWarning")}
-            </p>
-            <div className="flex justify-around">
-              <button
-                className="bg-green-600 text-white px-4 py-2 rounded"
-                onClick={() => proceedPayment(pendingPaymentAmount)}
-              >
-                {t("common.yes")}
-              </button>
-              <button
-                className="bg-red-600 text-white px-4 py-2 rounded"
-                onClick={() => setShowWarning(false)}
-              >
-                {t("common.no")}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <ConfirmDialog
+        open={showWarning}
+        title={t("payout.paySalary")}
+        confirmLabel={t("common.yes")}
+        cancelLabel={t("common.no")}
+        loading={loading}
+        onConfirm={() => proceedPayment(pendingPaymentAmount)}
+        onCancel={() => setShowWarning(false)}
+      >
+        {t("payout.remainingDueWarning")}
+      </ConfirmDialog>
     </div>
   );
 }

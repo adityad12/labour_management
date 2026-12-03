@@ -11,4 +11,7 @@ const archivedWorkerSchema = new mongoose.Schema({
   archivedAt: { type: Date, default: Date.now },
 }, { timestamps: true });
 
+// Archive page: this owner's archived workers, newest first.
+archivedWorkerSchema.index({ OwnerId: 1, createdAt: -1 });
+
 export default mongoose.models.ArchivedWorker || mongoose.model("ArchivedWorker", archivedWorkerSchema);

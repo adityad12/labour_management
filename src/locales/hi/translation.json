@@ -67,6 +67,8 @@
     "noActivity": "कोई हालिया गतिविधि नहीं",
     "phone": "फोन",
     "perDay": "दिन",
+    "perMonth": "माह",
+    "view": "देखें",
     "all": "सभी",
     "salary": "वेतन",
     "borrow": "उधार",
@@ -119,6 +121,7 @@
     "recordBorrow": "उधार दर्ज करें",
     "makePayment": "भुगतान करें",
     "recentActivity": "हालिया गतिविधि",
+    "noRecentActivity": "कोई हालिया गतिविधि नहीं",
     "noAttendanceMarked": "आज कोई हाज़िरी दर्ज नहीं हुई।"
   },
 
@@ -214,7 +217,12 @@
     "lockedPayoutDone": "लॉक किया गया (भुगतान किया जा चुका है)",
     "noWorkersPresent": "कोई भी कार्यकर्ता उपस्थित नहीं है।",
     "noHalfDayWorkers": "कोई भी आधे दिन का कार्यकर्ता नहीं है।",
-    "noAbsentWorkers": "कोई भी अनुपस्थित कार्यकर्ता नहीं है।"
+    "noAbsentWorkers": "कोई भी अनुपस्थित कार्यकर्ता नहीं है।",
+    "tabToday": "आज",
+    "tabEdit": "आज बदलें",
+    "tabPast": "पिछले दिन",
+    "tabByDate": "तारीख से",
+    "thisWeek": "इस सप्ताह"
 
 
   },

@@ -2,144 +2,91 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslation } from "react-i18next";
+import { Button, Card, Field, Input, Notice, PageHeader } from "@/app/components/ui";
+import { INDIAN_PHONE_REGEX, cleanPhone } from "@/lib/validation";
 
 export default function EditWorkerForm({ worker }) {
   const [firstName, setFirstName] = useState(worker.firstName);
   const [lastName, setLastName] = useState(worker.lastName);
-  const [phone, setPhone] = useState(worker.phone || ""); // allow empty
-  const [wageType, setWageType] = useState(worker.wageType || "daily");
-  const [wageAmount, setWageAmount] = useState(worker.wageAmount || "");
+  const [phone, setPhone] = useState(worker.phone || "");
+  const [wageType] = useState(worker.wageType || "daily");
+  const [wageAmount, setWageAmount] = useState(worker.wageAmount ?? "");
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
   const router = useRouter();
-  const {t} = useTranslation();
+  const { t } = useTranslation();
+
   const handleSubmit = async (e) => {
     e.preventDefault();
-    setLoading(true);
+    setError("");
+    const trimmedPhone = cleanPhone(phone);
 
-    const trimmedPhone = phone.trim();
-
-    // Optional phone validation — only validate if entered
-    if (trimmedPhone && !/^[6-9]\d{9}$/.test(trimmedPhone)) {
-      alert("Please enter a valid 10-digit Indian mobile number");
-      setLoading(false);
+    if (trimmedPhone && !INDIAN_PHONE_REGEX.test(trimmedPhone)) {
+      setError(t("addWorker.invalidPhone"));
       return;
     }
 
-    const res = await fetch(`/api/workers/${worker._id}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        firstName,
-        lastName,
-        phone: trimmedPhone || null, // send null if left blank
-        wageType,
-        wageAmount: Number(wageAmount),
-      }),
-    });
-
-    setLoading(false);
-
-    if (res.ok) {
-      router.push("/workers");
-      router.refresh();
-    } else {
+    setLoading(true);
+    try {
+      const res = await fetch(`/api/workers/${worker._id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          firstName,
+          lastName,
+          phone: trimmedPhone || null, // null clears it
+          wageType,
+          wageAmount: Number(wageAmount),
+        }),
+      });
+      if (res.ok) {
+        router.push("/workers");
+        router.refresh();
+        return;
+      }
       const err = await res.json();
-      alert(err.error || "Failed to update worker");
+      setError(err.error || "Failed to update worker");
+    } catch {
+      setError(t("addWorker.error"));
     }
+    setLoading(false);
   };
 
   return (
-    <form onSubmit={handleSubmit}>
-      <div className="max-w-md mx-auto mt-20 p-8 border border-gray-300 rounded-lg shadow-md bg-white">
-        <h2 className="text-2xl font-semibold mb-6 text-center text-black">
-          {t("workers.editWorker")}
-        </h2>
-
-        {/* First Name */}
-        <div className="mb-4">
-          <label className="block text-sm font-medium text-black mb-1">
-           {t("addWorker.firstName")}
-          </label>
-          <input
-            className="w-full border border-gray-300 px-4 py-2 rounded text-black"
-            value={firstName}
-            onChange={(e) => setFirstName(e.target.value)}
-            required
-            autoComplete="on"
-          />
-        </div>
-
-        {/* Last Name */}
-        <div className="mb-4">
-          <label className="block text-sm font-medium text-black mb-1">
-            {t("addWorker.lastName")}
-          </label>
-          <input
-            className="w-full border border-gray-300 px-4 py-2 rounded text-black"
-            value={lastName}
-            onChange={(e) => setLastName(e.target.value)}
-            required
-            autoComplete="on"
-          />
-        </div>
-
-        {/* Phone (optional) */}
-        <div className="mb-4">
-          <label className="block text-sm font-medium text-black mb-1">
-            {t("addWorker.phoneNumber")} <span className="text-gray-500">({t("addWorker.optional")})</span>
-          </label>
-          <input
-            className="w-full border border-gray-300 px-4 py-2 rounded text-black"
-            value={phone}
-            onChange={(e) => setPhone(e.target.value)}
-            type="tel"
-            autoComplete="on"
-            placeholder="Enter 10-digit phone or leave blank"
-          />
-        </div>
-
-        {/* Wage Type */}
-        <div className="mb-4">
-          <label className="block text-sm font-medium text-black mb-1">
-            {t("addWorker.wageType")}
-          </label>
-          <div className="flex gap-4">
-            <button
-              type="button"
-              className={`flex-1 py-3 px-4 rounded-lg shadow text-white ${
-                wageType === "daily" ? "bg-blue-600" : "bg-gray-400"
-              } hover:bg-blue-700`}
-              onClick={() => setWageType("daily")}
-            >
-              {t("addWorker.dailyWage")}
-            </button>
+    <div className="mx-auto max-w-lg">
+      <PageHeader title={t("workers.editWorker")} back={{ href: "/workers", label: t("navlinks.workers") }} />
+      <Card className="p-5 sm:p-6">
+        <form onSubmit={handleSubmit} className="space-y-5">
+          <div className="grid gap-5 sm:grid-cols-2">
+            <Field label={t("addWorker.firstName")} htmlFor="firstName">
+              <Input id="firstName" value={firstName} onChange={(e) => setFirstName(e.target.value)} required />
+            </Field>
+            <Field label={t("addWorker.lastName")} htmlFor="lastName">
+              <Input id="lastName" value={lastName} onChange={(e) => setLastName(e.target.value)} required />
+            </Field>
           </div>
-        </div>
 
-        {/* Wage Amount */}
-        <div className="mb-4">
-          <label className="block text-sm font-medium text-black mb-1">
-            {t("addWorker.wageAmount")} (₹)
-          </label>
-          <input
-            className="w-full border border-gray-300 px-4 py-2 rounded text-black"
-            value={wageAmount}
-            onChange={(e) => setWageAmount(e.target.value)}
-            type="number"
-            required
-          />
-        </div>
+          <Field label={t("addWorker.phoneNumber")} optional={t("addWorker.optional")} htmlFor="phone">
+            <Input id="phone" type="tel" inputMode="numeric" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="98765 43210" />
+          </Field>
 
-        {/* Submit */}
-        <button
-          type="submit"
-          disabled={loading}
-          className="w-full bg-green-700 text-white py-2 mt-4 rounded transition
-                    hover:bg-green-800 disabled:opacity-50 disabled:cursor-not-allowed"
-        >
-          {loading ? t("owner.saving") : t("owner.saveChanges")}
-        </button>
-      </div>
-    </form>
+          <Field label={t("addWorker.wageType")}>
+            <div className="flex h-11 items-center rounded-lg bg-subtle px-3.5 text-[15px] text-ink">
+              {t("addWorker.dailyWage")}
+            </div>
+          </Field>
+
+          <Field label={`${t("addWorker.wageAmount")} (₹)`} htmlFor="wage">
+            <Input id="wage" type="number" inputMode="numeric" min="0" value={wageAmount} onChange={(e) => setWageAmount(e.target.value)} required />
+          </Field>
+
+          <Notice tone="error">{error}</Notice>
+
+          <Button type="submit" size="lg" block loading={loading}>
+            {loading ? t("owner.saving") : t("owner.saveChanges")}
+          </Button>
+        </form>
+      </Card>
+    </div>
   );
 }

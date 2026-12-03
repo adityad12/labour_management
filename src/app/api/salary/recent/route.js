@@ -1,44 +1,30 @@
 import { NextResponse } from "next/server";
-import { getToken } from "next-auth/jwt";
 import dbConnect from "@/lib/dbConnect";
 import SalaryTransaction from "@/models/salaryTransaction";
-
-const secret = process.env.NEXTAUTH_SECRET;
+import { getOwnerId, unauthorized } from "@/lib/session";
 
 export async function GET(req) {
+  const ownerId = await getOwnerId(req);
+  if (!ownerId) return unauthorized();
+
   try {
     await dbConnect();
 
-    const token = await getToken({ req, secret });
-    if (!token?.sub) {
-      return NextResponse.json(
-        { success: false, error: "Unauthorized" },
-        { status: 401 }
-      );
-    }
+    const limitParam = new URL(req.url).searchParams.get("limit");
 
-    const { searchParams } = new URL(req.url);
-    const limitParam = searchParams.get("limit");
-
-    let query = SalaryTransaction.find({ ownerId: token.id })
+    let query = SalaryTransaction.find({ ownerId })
       .populate("workerId", "firstName lastName")
       .sort({ date: -1 });
 
-    // ✅ If limit = all → DO NOT APPLY LIMIT
+    // limit=all -> no limit
     if (limitParam !== "all") {
-      const limit = Number(limitParam) || 10;
-      query = query.limit(limit);
+      query = query.limit(Number(limitParam) || 10);
     }
 
     const recent = await query.lean();
-
     return NextResponse.json({ success: true, recent });
-
   } catch (err) {
     console.error("Error fetching recent salary transactions:", err);
-    return NextResponse.json(
-      { success: false, error: "Server error: " + err.message },
-      { status: 500 }
-    );
+    return NextResponse.json({ success: false, error: "Server error" }, { status: 500 });
   }
 }

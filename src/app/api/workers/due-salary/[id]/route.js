@@ -1,56 +1,27 @@
-// /src/app/api/workers/salary/[id]/route.js
+// /src/app/api/workers/due-salary/[id]/route.js — a worker's salary transactions
 import { NextResponse } from "next/server";
-import mongoose from "mongoose";
 import dbConnect from "@/lib/dbConnect";
-import Worker from "@/models/worker";
 import SalaryTransaction from "@/models/salaryTransaction";
+import { getOwnerId, unauthorized, workerNotFound, findOwnedWorker } from "@/lib/session";
 
-export async function GET(req) {
+export async function GET(req, { params }) {
+  const ownerId = await getOwnerId(req);
+  if (!ownerId) return unauthorized();
+
   try {
     await dbConnect();
+    const { id } = await params;
 
-    const { pathname } = new URL(req.url);
-    const segments = pathname.split("/");
-    const workerId = segments[segments.length - 1];
+    const worker = await findOwnedWorker(ownerId, id);
+    if (!worker) return workerNotFound();
 
-    if (!workerId || !mongoose.Types.ObjectId.isValid(workerId)) {
-      return NextResponse.json(
-        { success: false, error: "Invalid worker ID" },
-        { status: 400 }
-      );
-    }
-
-    const worker = await Worker.findById(workerId);
-    if (!worker) {
-      return NextResponse.json(
-        { success: false, error: "Worker not found" },
-        { status: 404 }
-      );
-    }
-
-    // Fetch all salary transactions for this worker, newest first
     const transactions = await SalaryTransaction.find({ workerId: worker._id })
       .sort({ date: -1 })
       .lean();
 
-    // Calculate due amount
-    const totalCredits = transactions
-      .filter((t) => t.type === "credit")
-      .reduce((sum, t) => sum + t.amount, 0);
-    const totalDebits = transactions
-      .filter((t) => t.type === "debit")
-      .reduce((sum, t) => sum + t.amount, 0);
-    const balance = totalCredits - totalDebits;
-
-    return NextResponse.json({
-      success: true,
-      transactions,
-    });
+    return NextResponse.json({ success: true, transactions });
   } catch (err) {
     console.error(err);
-    return NextResponse.json(
-      { success: false, error: err.message },
-      { status: 500 }
-    );
+    return NextResponse.json({ success: false, error: "Server error" }, { status: 500 });
   }
 }

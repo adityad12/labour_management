@@ -1,269 +1,173 @@
 "use client";
+// Mark attendance for the previous 5 days.
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
 import { useTranslation } from "react-i18next";
+import toast from "react-hot-toast";
+import AttendanceTabs from "@/app/components/AttendanceTabs";
+import StatusButtons from "@/app/components/StatusButtons";
+import { Card, Modal, PageHeader, Progress, Spinner, StatusPill } from "@/app/components/ui";
+import { isoToDisplay } from "@/lib/format";
 
-// Convert to YYYY-MM-DD
 function toISODate(d) {
   const date = new Date(d);
-  const yyyy = date.getFullYear();
-  const mm = String(date.getMonth() + 1).padStart(2, "0");
-  const dd = String(date.getDate()).padStart(2, "0");
-  return `${yyyy}-${mm}-${dd}`;
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 }
 
-function getWeekdayName(isoDate) {
-  const date = new Date(isoDate);
-  return date.toLocaleDateString("en-US", { weekday: "long" });
+function weekdayName(iso) {
+  const [y, m, d] = iso.split("-").map(Number);
+  return new Date(y, m - 1, d).toLocaleDateString("en-IN", { weekday: "long" });
 }
-
 
 export default function AttendanceLastFiveDaysPage() {
-  const today = new Date();
   const router = useRouter();
-  const { data: session, status } = useSession();
-  const {t} = useTranslation();
+  const { status } = useSession();
+  const { t } = useTranslation();
+
   useEffect(() => {
-      if (status === "unauthenticated") router.push("/owner/login");
-    }, [status, router]);
-  // Generate last 5 days EXCLUDING today
-  
-  const lastFiveDays = [...Array(5)].map((_, i) => {
-    const d = new Date();
-    d.setDate(d.getDate() - (i + 1));
-    return toISODate(d);
-  });
+    if (status === "unauthenticated") router.push("/owner/login");
+  }, [status, router]);
 
-  function toDisplayDate(iso) {
-    const [yyyy, mm, dd] = iso.split("-");
-    return `${dd}-${mm}-${yyyy}`;
-  }
-
+  // Last 5 days, excluding today.
+  const lastFiveDays = useMemo(
+    () =>
+      [...Array(5)].map((_, i) => {
+        const d = new Date();
+        d.setDate(d.getDate() - (i + 1));
+        return toISODate(d);
+      }),
+    []
+  );
 
   const [openDateISO, setOpenDateISO] = useState(null);
   const [workersForDay, setWorkersForDay] = useState([]);
   const [modalLoading, setModalLoading] = useState(false);
   const [loadingMap, setLoadingMap] = useState({});
+  const [dayStatus, setDayStatus] = useState({}); // iso -> { marked, total }
 
-  // NEW: day summary for colored tiles
-  const [dayStatus, setDayStatus] = useState({});
-
-  // Load summary for all 5 days (using existing unmarked API)
   useEffect(() => {
-    async function load() {
-      const map = {};
+    if (status !== "authenticated") return;
+    Promise.all(
+      lastFiveDays.map((day) =>
+        fetch(`/api/workers/attendance/unmarked?date=${day}`, { credentials: "include" })
+          .then((r) => r.json())
+          .then((data) =>
+            data.success ? [day, { marked: data.markedWorkers.length, total: data.markedWorkers.length + data.unmarkedWorkers.length }] : null
+          )
+          .catch(() => null)
+      )
+    ).then((entries) => setDayStatus(Object.fromEntries(entries.filter(Boolean))));
+  }, [status, lastFiveDays]);
 
-      for (const day of lastFiveDays) {
-        const res = await fetch(`/api/workers/attendance/unmarked?date=${day}`, {
-          credentials: "include",
-        });
-
-        const data = await res.json();
-        if (!data.success) continue;
-
-        const marked = data.markedWorkers.length;
-        const unmarked = data.unmarkedWorkers.length;
-        const total = marked + unmarked;
-
-        map[day] = { marked, total };
-      }
-
-      setDayStatus(map);
-    }
-
-    load();
-  }, []);
-
-  // Load workers when clicking a specific date
   const openDate = async (iso) => {
     setOpenDateISO(iso);
     setModalLoading(true);
-
     try {
-      const res = await fetch(`/api/workers/attendance/unmarked?date=${iso}`, {
-        credentials: "include",
-      });
-
+      const res = await fetch(`/api/workers/attendance/unmarked?date=${iso}`, { credentials: "include" });
       const data = await res.json();
-
       if (!data.success) throw new Error("Failed to load workers");
-
-      const combined = [...data.unmarkedWorkers, ...data.markedWorkers];
-
-      const final = combined.map((w) => {
-        const markedEntry = data.markedWorkers.find(
-          (mw) => String(mw._id) === String(w._id)
-        );
-
-        return {
-          ...w,
-          attendanceStatus: markedEntry?.attendanceStatus || null,
-        };
-      });
-
-      setWorkersForDay(final);
-    } catch (e) {
-      alert("Error loading workers");
+      setWorkersForDay([...data.unmarkedWorkers.map((w) => ({ ...w, attendanceStatus: null })), ...data.markedWorkers]);
+    } catch {
+      toast.error("Error loading workers");
       setOpenDateISO(null);
     } finally {
       setModalLoading(false);
     }
   };
 
-  const markWorker = async (workerId, status) => {
+  const markWorker = async (workerId, newStatus) => {
     setLoadingMap((prev) => ({ ...prev, [workerId]: true }));
-
     try {
-      await fetch("/api/attendance/past", {
+      const res = await fetch("/api/attendance/past", {
         method: "POST",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ workerId, status, date: openDateISO }),
+        body: JSON.stringify({ workerId, status: newStatus, date: openDateISO }),
       });
-
-      setWorkersForDay((prev) =>
-        prev.map((w) => (w._id === workerId ? { ...w, attendanceStatus: status } : w))
-      );
-
-      // 🔥 Update day summaries immediately
+      const data = await res.json();
+      // Bug fix: a failed save used to show as "marked".
+      if (!data.success) {
+        toast.error(data.message || "Failed to mark attendance");
+        return;
+      }
+      setWorkersForDay((prev) => prev.map((w) => (w._id === workerId ? { ...w, attendanceStatus: newStatus } : w)));
       setDayStatus((prev) => {
-        const summary = prev[openDateISO] || { marked: 0, total: workersForDay.length };
-
-        return {  
-          ...prev,
-          [openDateISO]: {
-            marked: summary.marked + 1,   // because this worker is now marked
-            total: summary.total,
-          }
-        };
+        const s = prev[openDateISO] || { marked: 0, total: workersForDay.length };
+        return { ...prev, [openDateISO]: { marked: s.marked + 1, total: s.total } };
       });
-
+    } catch {
+      toast.error("Server error");
     } finally {
       setLoadingMap((prev) => ({ ...prev, [workerId]: false }));
     }
   };
 
-  const closeModal = () => {
-    setOpenDateISO(null);
-    setWorkersForDay([]);
-    setLoadingMap({});
-  };
-
   return (
-    <div className="max-w-3xl mx-auto p-4">
-      {/* Header */}
-      <div className="flex justify-between mb-6">
-        <h1 className="text-2xl font-semibold text-black">{t("attendance.last5Days")}</h1>
-        <button
-            className="flex items-center gap-1 text-gray-600 hover:text-gray-800"
-            onClick={() => router.push("/attendance")}
-          >
-            <span className="text-sm">{t("common.back")}</span>
-          </button>
-      </div>
+    <div>
+      <PageHeader title={t("attendance.title")} description={t("attendance.last5Days")} />
+      <AttendanceTabs />
 
-      {/* Day Buttons */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 mb-10">
+      <Card as="ul" className="divide-y divide-line">
         {lastFiveDays.map((d) => {
-          const summary = dayStatus[d];
-          const marked = summary?.marked || 0;
-          const total = summary?.total || 0;
-
-          let colorClass = "bg-red-200"; // none
-          if (total > 0 && marked === total) colorClass = "bg-green-300";
-          else if (marked > 0 && marked < total) colorClass = "bg-yellow-300";
-
+          const { marked = 0, total = 0 } = dayStatus[d] || {};
+          const done = total > 0 && marked === total;
           return (
-            <button
-              key={d}
-              onClick={() => openDate(d)}
-              className={`p-3 text-black border rounded-lg ${colorClass}`}
-            >
-              {toDisplayDate(d)}
-              <div className="text-xs text-gray-700">{marked}/{total}</div>
-            </button>
+            <li key={d}>
+              <button onClick={() => openDate(d)} className="flex w-full items-center gap-4 px-4 py-3.5 text-left transition-colors hover:bg-subtle">
+                <div className="w-32 sm:w-44">
+                  <p className="text-sm font-medium text-ink">{weekdayName(d)}</p>
+                  <p className="text-xs text-faint">{isoToDisplay(d)}</p>
+                </div>
+                <Progress className="flex-1" value={total ? marked / total : 0} tone={done ? "good" : "warn"} />
+                <span className={`w-14 text-right text-sm tabular-nums ${done ? "text-good" : marked === 0 && total > 0 ? "text-bad" : "text-muted"}`}>
+                  {marked}/{total}
+                </span>
+                <span className="text-faint" aria-hidden>›</span>
+              </button>
+            </li>
           );
         })}
-      </div>
+      </Card>
 
-      {/* Modal */}
-      {openDateISO && (
-        <div className="fixed inset-0 bg-black/40 flex justify-center items-center p-4 z-50">
-          <div className="bg-white rounded-lg p-6 w-full max-w-xl relative">
-            <button
-              className="absolute top-3 right-3 text-gray-600"
-              onClick={closeModal}
-            >
-              ✕
-            </button>
-
-            <h2 className="text-lg font-semibold text-black mb-4">
-              {t("attendance.markAttendance")} — {toDisplayDate(openDateISO)}
-              <span className="text-gray-600 text-sm ml-2">
-                ({getWeekdayName(openDateISO)})
-              </span>
-            </h2>
-
-
-            {modalLoading ? (
-              <p className="text-center py-6 text-black">Loading...</p>
-            ) : workersForDay.length === 0 ? (
-              <p className="text-center py-6 text-black">
-                No workers existed or all were already marked.
-              </p>
-            ) : (
-              <div className="space-y-3 max-h-80 overflow-auto">
-                {workersForDay.map((w) => (
-                  <div key={w._id} className="flex justify-between border p-3 rounded">
-                    <div>
-                      <p className="font-medium text-black">
-                        {w.firstName} {w.lastName}
-                      </p>
-
-                      {w.attendanceStatus ? (
-                        <p className="text-sm text-green-600">
-                          Already marked: {w.attendanceStatus}
-                        </p>
-                      ) : (
-                        <p className="text-sm text-red-500">Not marked</p>
-                      )}
-                    </div>
-
-                    {w.attendanceStatus ? (
-                      <div className="text-gray-500 text-sm">Marked</div>
-                    ) : (
-                      <div className="flex gap-2">
-                        {['Present', 'Half', 'Absent'].map((type) => (
-                          <button
-                            key={type}
-                            onClick={() => markWorker(w._id, type)}
-                            disabled={loadingMap[w._id]}
-                            className={`px-3 py-1 rounded text-sm text-white ${
-                              type === 'Present'
-                                ? 'bg-green-600'
-                                : type === 'Half'
-                                ? 'bg-yellow-400 text-black'
-                                : 'bg-red-600'
-                            } ${
-                              loadingMap[w._id]
-                                ? 'opacity-50 cursor-not-allowed'
-                                : 'hover:opacity-90'
-                            }`}
-                          >
-                            {loadingMap[w._id] ? '...' : type}
-                          </button>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                ))}
-              </div>
-            )}
+      <Modal
+        open={!!openDateISO}
+        onClose={() => {
+          setOpenDateISO(null);
+          setWorkersForDay([]);
+          setLoadingMap({});
+        }}
+        title={openDateISO && `${weekdayName(openDateISO)}, ${isoToDisplay(openDateISO)}`}
+      >
+        {modalLoading ? (
+          <div className="flex justify-center py-8">
+            <Spinner />
           </div>
-        </div>
-      )}
+        ) : workersForDay.length === 0 ? (
+          <p className="py-6 text-center text-sm text-muted">{t("common.noWorker")}</p>
+        ) : (
+          <ul className="-mx-5 divide-y divide-line">
+            {workersForDay.map((w) => (
+              <li key={w._id} className="space-y-2 px-5 py-3">
+                <div className="flex items-center justify-between gap-3">
+                  <p className="text-sm font-medium text-ink">
+                    {w.firstName} {w.lastName}
+                  </p>
+                  {w.attendanceStatus ? (
+                    <StatusPill status={w.attendanceStatus}>{t(`attendance.${String(w.attendanceStatus).toLowerCase()}`)}</StatusPill>
+                  ) : loadingMap[w._id] ? (
+                    <Spinner className="h-4 w-4" />
+                  ) : null}
+                </div>
+                {!w.attendanceStatus && (
+                  <StatusButtons className="w-full" disabled={loadingMap[w._id]} onPick={(s) => markWorker(w._id, s)} />
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+      </Modal>
     </div>
   );
 }

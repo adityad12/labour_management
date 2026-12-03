@@ -3,183 +3,116 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { toast } from "react-hot-toast";
-import { FcGoogle } from "react-icons/fc"; 
-import { signIn } from "next-auth/react"; 
+import { FcGoogle } from "react-icons/fc";
+import { signIn } from "next-auth/react";
+import { useTranslation } from "react-i18next";
+import AuthCard from "@/app/components/AuthCard";
+import { Button, Field, Input, Notice } from "@/app/components/ui";
+import { EMAIL_REGEX, INDIAN_PHONE_REGEX, PASSWORD_HINT, cleanPhone, isStrongPassword } from "@/lib/validation";
 
 export default function RegisterPage() {
-  const [firstName, setFirstName] = useState('');
-  const [lastName, setLastName] = useState('');
-  const [organisation, setOrganisation] = useState('');
-  const [phone, setPhone] = useState('');
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [retypePassword, setRetypePassword] = useState('');
+  const [form, setForm] = useState({ firstName: "", lastName: "", organisation: "", phone: "", email: "", password: "", retypePassword: "" });
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
   const router = useRouter();
+  const { t } = useTranslation();
+
+  const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    setError("");
+    const phone = cleanPhone(form.phone);
+    const email = form.email.trim();
 
-    // Trim phone: remove spaces anywhere
-    const trimmedPhone = phone.replace(/\s+/g, '').trim();
-
-    // Optional: trim email too
-    const trimmedEmail = email.trim();
-
-    if (password !== retypePassword) {
-      alert("Passwords do not match");
-      return;
-    }
-
-    const passwordRegex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{12,}$/;
-    if (!passwordRegex.test(password)) {
-      alert("Password must be at least 12 characters long, include 1 uppercase letter, 1 lowercase letter, and 1 number.");
-      return;
-    }
-
-    const phoneRegex = /^[6-9]\d{9}$/;
-    if (!phoneRegex.test(trimmedPhone)) {
-      alert("Enter a valid Indian Phone Number");
-      return;
-    }
-
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!emailRegex.test(trimmedEmail)) {
-      alert("Please enter a valid email address.");
-      return;
-    }
+    if (form.password !== form.retypePassword) return setError("Passwords do not match");
+    if (!isStrongPassword(form.password)) return setError(PASSWORD_HINT);
+    if (!INDIAN_PHONE_REGEX.test(phone)) return setError("Enter a valid Indian Phone Number");
+    if (!EMAIL_REGEX.test(email)) return setError("Please enter a valid email address.");
 
     setLoading(true);
+    try {
+      const res = await fetch("/api/owner/register", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          firstName: form.firstName,
+          lastName: form.lastName,
+          organisation: form.organisation,
+          phone,
+          email,
+          password: form.password,
+        }),
+      });
+      const data = await res.json();
 
-    const res = await fetch("/api/owner/register", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ 
-        firstName, 
-        lastName, 
-        organisation, 
-        phone: trimmedPhone, // use trimmed phone
-        email: trimmedEmail, // use trimmed email
-        password 
-      }),
-    });
-
-    const data = await res.json();
-    setLoading(false);
-
-    if (res.ok) {
-      toast.success(
-        "Registration successful! Please check your email for a verification link before logging in. Check Spam!!"
-      );
-      router.push("/owner/login");
-    } else {
-      if (data.message?.toLowerCase().includes("user already exists")) {
+      if (res.ok) {
+        toast.success("Registration successful! Please check your email for a verification link before logging in. Check Spam!!");
+        router.push("/owner/login");
+        return;
+      }
+      const msg = data.message?.toLowerCase() || "";
+      if (msg.includes("user already exists")) {
         alert("Email already exists. Please login.");
         router.push("/owner/login");
-      } else if (data.message?.toLowerCase().includes("phone number already registered")) {
+      } else if (msg.includes("phone number already registered")) {
         alert("Phone number already registered.");
         router.push("/owner/login");
       } else {
-        alert(data.message || "Registration failed");
+        setError(data.message || "Registration failed");
       }
+    } catch {
+      setError("Server error, please try again.");
     }
-  };
-
-  const handleGoogleSignUp = () => {
-    signIn('google', { callbackUrl: '/dashboard' });
+    setLoading(false);
   };
 
   return (
-    <form onSubmit={handleSubmit}>
-      <div className="max-w-md mx-auto mt-20 p-8 border border-gray-300 rounded-lg shadow-md bg-white">
-        <h2 className="text-2xl font-semibold mb-6 text-center text-black">Register</h2>
-
-        <div className="mb-4">
-          <label className="block text-sm font-medium text-black mb-1">First Name</label>
-          <input
-            className="w-full border border-gray-300 px-4 py-2 rounded text-black"
-            value={firstName} onChange={(e) => setFirstName(e.target.value)}
-            required autoComplete="on"
-          />
-        </div>
-
-        <div className="mb-4">
-          <label className="block text-sm font-medium text-black mb-1">Last Name</label>
-          <input
-            className="w-full border border-gray-300 px-4 py-2 rounded text-black"
-            value={lastName} onChange={(e) => setLastName(e.target.value)}
-            required autoComplete="on"
-          />
-        </div>
-
-        <div className="mb-4">
-          <label className="block text-sm font-medium text-black mb-1">Organisation Name
-            <span className="text-gray-500 text-sm">(optional)</span>
-          </label>
-          <input
-            className="w-full border border-gray-300 px-4 py-2 rounded text-black"
-            value={organisation} onChange={(e) => setOrganisation(e.target.value)}
-            autoComplete="on"
-          />
-        </div>
-
-        <div className="mb-4">
-          <label className="block text-sm font-medium text-black mb-1">Phone Number</label>
-          <input
-            className="w-full border border-gray-300 px-4 py-2 rounded text-black"
-            value={phone} onChange={(e) => setPhone(e.target.value)}
-            type="tel" required autoComplete="on"
-          />
-        </div>
-
-        <div className="mb-4">
-          <label className="block text-sm font-medium text-black mb-1">Email</label>
-          <input
-            className="w-full border border-gray-300 px-4 py-2 rounded text-black"
-            value={email} onChange={(e) => setEmail(e.target.value)}
-            type="email" required autoComplete="on"
-          />
-        </div>
-
-        <div className="mb-4">
-          <label className="block text-sm font-medium text-black mb-1">Password</label>
-          <input
-            className="w-full border border-gray-300 px-4 py-2 rounded text-black"
-            value={password} onChange={(e) => setPassword(e.target.value)}
-            type="password" required
-          />
-        </div>
-
-        <div className="mb-6">
-          <label className="block text-sm font-medium text-black mb-1">Retype Password</label>
-          <input
-            className="w-full border border-gray-300 px-4 py-2 rounded text-black"
-            value={retypePassword} onChange={(e) => setRetypePassword(e.target.value)}
-            type="password" required
-          />
-        </div>
-
-        <button
-          type="submit"
-          disabled={loading}
-          className="w-full bg-blue-700 text-white py-2 mt-4 rounded hover:bg-blue-800 transition disabled:opacity-50 disabled:cursor-not-allowed"
-        >
-          {loading ? "Registering..." : "Register"}
-        </button>
-
-        <button
-          type="button"
-          onClick={handleGoogleSignUp}
-          className="w-full flex items-center text-black justify-center mt-4 py-2 border rounded hover:bg-gray-100 transition"
-        >
-          <FcGoogle className="mr-2 text-2xl" /> Sign up with Google
-        </button>
-
-        <p className="mt-4 text-sm text-center text-gray-600">
+    <AuthCard
+      title={t("auth.registerTitle")}
+      footer={
+        <p>
           Existing Account?{" "}
-          <Link href="/owner/login" className="text-blue-600 hover:underline">Login</Link>
+          <Link href="/owner/login" className="font-medium text-ink underline-offset-4 hover:underline">
+            {t("navbar.login")}
+          </Link>
         </p>
-      </div>
-    </form>
+      }
+    >
+      <form onSubmit={handleSubmit} className="space-y-4">
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label={t("owner.firstName")} htmlFor="fn">
+            <Input id="fn" value={form.firstName} onChange={set("firstName")} required autoComplete="given-name" />
+          </Field>
+          <Field label={t("owner.lastName")} htmlFor="ln">
+            <Input id="ln" value={form.lastName} onChange={set("lastName")} required autoComplete="family-name" />
+          </Field>
+        </div>
+        <Field label={t("owner.organisation")} optional={t("owner.optional")} htmlFor="org">
+          <Input id="org" value={form.organisation} onChange={set("organisation")} autoComplete="organization" />
+        </Field>
+        <Field label={t("owner.phone")} htmlFor="phone">
+          <Input id="phone" type="tel" inputMode="numeric" value={form.phone} onChange={set("phone")} required autoComplete="tel" />
+        </Field>
+        <Field label={t("auth.email")} htmlFor="email">
+          <Input id="email" type="email" value={form.email} onChange={set("email")} required autoComplete="email" />
+        </Field>
+        <Field label={t("auth.password")} htmlFor="pw" hint={PASSWORD_HINT}>
+          <Input id="pw" type="password" value={form.password} onChange={set("password")} required autoComplete="new-password" />
+        </Field>
+        <Field label={t("auth.confirmPassword")} htmlFor="pw2">
+          <Input id="pw2" type="password" value={form.retypePassword} onChange={set("retypePassword")} required autoComplete="new-password" />
+        </Field>
+
+        <Notice tone="error">{error}</Notice>
+
+        <Button type="submit" size="lg" block loading={loading}>
+          {loading ? "Registering..." : t("auth.createAccount")}
+        </Button>
+        <Button variant="secondary" size="lg" block onClick={() => signIn("google", { callbackUrl: "/dashboard" })}>
+          <FcGoogle className="text-2xl" /> Sign up with Google
+        </Button>
+      </form>
+    </AuthCard>
   );
 }

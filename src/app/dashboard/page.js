@@ -1,321 +1,222 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import StatCard from "@/app/components/StatCard";
-import ActionButton from "@/app/components/ActionButton";
 import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
 import { useTranslation } from "react-i18next";
+import Link from "next/link";
+import {
+  UsersIcon,
+  BanknotesIcon,
+  ArrowUpRightIcon,
+  ArrowsRightLeftIcon,
+  ScaleIcon,
+  UserPlusIcon,
+} from "@heroicons/react/24/outline";
+import {
+  Avatar,
+  IconChip,
+  Button,
+  Card,
+  EmptyState,
+  List,
+  ListItem,
+  Loading,
+  Notice,
+  Progress,
+  SectionTitle,
+  Stat,
+  StatusPill,
+} from "@/app/components/ui";
+import ActivityIcon from "@/app/components/ActivityIcon";
+import { formatDateTime, formatINR, formatLongDate } from "@/lib/format";
+import { describeActivity } from "@/lib/activity";
 
 export default function Dashboard() {
   const { t } = useTranslation();
   const [workers, setWorkers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-  const [workersCount, setWorkersCount] = useState(0);
-  const [markedCount, setMarkedCount] = useState(0);
   const [totalDue, setTotalDue] = useState(0);
-  const [totalBorrowed, setTotalBorrowed] = useState(0);
-  const [presentWorkers, setPresentWorkers] = useState([]); // ✅ new state
-
+  const [presentWorkers, setPresentWorkers] = useState([]); // [{ worker, status }]
   const [recentActivities, setRecentActivities] = useState([]);
   const [activitiesLoading, setActivitiesLoading] = useState(true);
   const [activitiesError, setActivitiesError] = useState("");
 
   const router = useRouter();
   const { data: session, status } = useSession();
-  
 
-  // Redirect if not logged in
   useEffect(() => {
     if (status === "unauthenticated") router.push("/owner/login");
   }, [status, router]);
 
-  // Fetch total due salary
-  useEffect(() => {
-    async function fetchTotalDue() {
-      try {
-        const res = await fetch("/api/workers/due-salary/total");
-        const data = await res.json();
-        if (data.success) setTotalDue(data.totalDue);
-      } catch (err) {
-        console.error(err);
-      }
-    }
-    fetchTotalDue();
-  }, []);
-
-  // Fetch workers and today's attendance
+  // One request for the whole dashboard (was three, one of which downloaded
+  // every attendance record ever). "Today" is decided on the server in IST.
   useEffect(() => {
     if (status !== "authenticated") return;
-
-    async function fetchData() {
-      try {
-        const res = await fetch("/api/workers/attendance/all-workers", {
-          credentials: "include",
-        });
-
-        const data = await res.json();
-
-        if (data.success && data.workers) {
-          setWorkers(data.workers);
-          setWorkersCount(data.workers.length);
-
-          // Today's date
-          const today = new Date().toISOString().split("T")[0];
-
-          // Workers present/half today
-          const todayPresentWorkers = data.workers.filter((worker) =>
-            worker.attendance.some(
-              (a) =>
-                a.date.startsWith(today) &&
-                (a.status === "present" || a.status === "half")
-            )
-          );
-
-          setMarkedCount(todayPresentWorkers.length);
-          setPresentWorkers(todayPresentWorkers); // ✅ save them
-
-          // Calculate total borrowed money
-          const borrowedTotal = data.workers.reduce(
-            (sum, worker) => sum + (worker.borrowedAmount || 0),
-            0
-          );
-          setTotalBorrowed(borrowedTotal);
-        }
-      } catch (err) {
-        console.error(err);
+    setActivitiesLoading(true);
+    fetch("/api/dashboard", { credentials: "include" })
+      .then((res) => {
+        if (!res.ok) throw new Error("Failed to load dashboard, Try Refreshing Page");
+        return res.json();
+      })
+      .then((data) => {
+        if (!data.success) throw new Error(data.error || "Something went wrong");
+        setWorkers(data.workers);
+        setTotalDue(data.totalDue);
+        setPresentWorkers(
+          data.workers
+            .filter((w) => w.todayStatus === "present" || w.todayStatus === "half")
+            .map((worker) => ({ worker, status: worker.todayStatus }))
+        );
+        setRecentActivities(data.recentActivities);
+      })
+      .catch((err) => {
         setError(err.message || "Something went wrong");
-      } finally {
+        setActivitiesError(err.message || "Failed to load activities");
+      })
+      .finally(() => {
         setLoading(false);
-      }
-    }
-
-    fetchData();
+        setActivitiesLoading(false);
+      });
   }, [status]);
 
-  // Fetch recent activity (salary + borrow)
-  useEffect(() => {
-    async function fetchRecentActivities() {
-      setActivitiesLoading(true);
-      setActivitiesError("");
-      try {
-        const res = await fetch("/api/recent-activities?limit=5", {
-          credentials: "include",
-        });
-        if (!res.ok) throw new Error("Failed to fetch activities, Try Refreshing Page");
-        const data = await res.json();
+  if (status === "loading" || loading) return <Loading />;
+  if (error) return <Notice tone="error">Error: {error}</Notice>;
 
-        if (Array.isArray(data)) {
-          setRecentActivities(data);
-        } else {
-          throw new Error("Unexpected response format");
-        }
-      } catch (err) {
-        console.error(err);
-        setActivitiesError(err.message || "Failed to load activities");
-      } finally {
-        setActivitiesLoading(false);
-      }
-    }
-
-    fetchRecentActivities();
-  }, []);
-
-  const handleAddWorker = () => router.push("/workers/add");
-  const handleMarkAttendance = () => router.push("/attendance");
-  const handleBorrow = () => router.push("/borrow");
-  const handlePayment = () => router.push("/payouts");
+  const workersCount = workers.length;
+  const markedCount = presentWorkers.length;
+  const totalBorrowed = workers.reduce((sum, w) => sum + (w.borrowedAmount || 0), 0);
   const diff = totalBorrowed - totalDue;
-  const absDiff = Math.abs(diff);
-  const colorClass =
-  diff > 0
-    ? "bg-red-100 text-red-800"      // owes money
-    : "bg-green-100 text-green-800"; // will receive or zero
-
-  const title =
-  diff > 0
-    ? t("dashboard.balanceMoney2")
-    : t("dashboard.balanceMoney1");
-
-  if (status === "loading" || loading)
-    return <p className="text-center text-black mt-10">Loading...</p>;
-  if (error)
-    return <p className="text-center mt-10 text-red-600">Error: {error}</p>;
+  const firstName = session?.user?.name?.split(" ")[0];
 
   return (
-    <div className="min-h-screen bg-gray-50">
-      <main className="p-6">
-        {/* Workers List */}
-        <div className="mb-8">
-          {workers.length === 0 ? (
-            <div className="bg-white text-black border border-black shadow rounded-lg p-4 flex flex-col justify-center items-center h-32">
-              <p className="mb-3">No workers found.</p>
-              <ActionButton onClick={handleAddWorker} label="Add Worker" />
+    <div className="space-y-10">
+      <header>
+        <p className="text-sm text-muted">{formatLongDate()}</p>
+        <h1 className="mt-1 text-2xl font-semibold tracking-tight text-ink">
+          {t("dashboard.welcome")} {firstName}
+        </h1>
+      </header>
+
+      {workersCount === 0 ? (
+        <EmptyState
+          icon={UsersIcon}
+          title={t("common.noWorker")}
+          action={<Button href="/workers/add">{t("dashboard.addWorker")}</Button>}
+        />
+      ) : (
+        <>
+          {/* Today's attendance: the thing owners do every day */}
+          <Card className="border-brand-100 bg-gradient-to-br from-brand-50 to-surface p-5">
+            <div className="flex flex-wrap items-end justify-between gap-4">
+              <div>
+                <p className="text-sm text-muted">{t("dashboard.todayAttendance")}</p>
+                <p className="mt-1 text-3xl font-semibold tracking-tight tabular-nums text-ink">
+                  {markedCount}
+                  <span className="text-faint"> / {workersCount}</span>
+                </p>
+              </div>
+              <Button href="/attendance">{t("dashboard.markAttendance")}</Button>
             </div>
-          ) : (
-            <>
-              <h1 className="text-2xl font-bold mb-4 text-black">
-                {t("dashboard.workerList")}
-              </h1>
-              <ul className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                {workers.map((worker) => (
-                  <li
-                    key={worker._id}
-                    className="bg-white p-4 border border-black rounded shadow flex flex-col justify-center items-center h-28 text-black"
-                  >
-                    <p className="font-semibold">
-                      {worker.firstName} {worker.lastName}
-                    </p>
-                    <p>
-                      {worker.wageType === "daily"
-                        ? `₹${worker.wageAmount}/${t("common.perDay")}`
-                        : `₹${worker.wageAmount}/${t("common.perMonth")}`}
-                    </p>
-                  </li>
-                ))}
-              </ul>
-            </>
-          )}
-        </div>
+            <Progress className="mt-4" value={workersCount ? markedCount / workersCount : 0} tone={markedCount === workersCount ? "good" : "warn"} />
+          </Card>
 
-        {/* Stats Grid */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
-          <StatCard
-            title={t("dashboard.todayAttendance")}
-            value={`${markedCount} / ${workersCount}`}
-            color={
-              markedCount === workersCount
-                ? "bg-green-100 text-green-800"
-                : "bg-yellow-100 text-yellow-800"
-            }
-          />
-          <StatCard
-            title={t("dashboard.pendingPayout")}
-            value={`₹${totalDue.toLocaleString()}`}
-            color={totalDue === 0 ? "bg-green-100 text-green-800" : "bg-yellow-100 text-yellow-800"}
-          />
-          <StatCard
-            title={t("dashboard.borrowMoney")}
-            value={`₹${totalBorrowed.toLocaleString()}`}
-            color={totalBorrowed === 0 ? "bg-green-100 text-green-800" :"bg-red-100 text-red-800"}
-          />
-          <StatCard
-            title={title}
-            value={`₹${absDiff.toLocaleString()}`}
-            color={colorClass}
-          />
+          {/* Money at a glance */}
+          <Card className="grid grid-cols-1 divide-y divide-line sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+            <Stat className="p-5" icon={BanknotesIcon} label={t("dashboard.pendingPayout")} value={formatINR(totalDue)} tone="warn" />
+            <Stat className="p-5" icon={ArrowUpRightIcon} label={t("dashboard.borrowMoney")} value={formatINR(totalBorrowed)} tone="bad" />
+            <Stat
+              className="p-5"
+              icon={ScaleIcon}
+              label={diff > 0 ? t("dashboard.balanceMoney2") : t("dashboard.balanceMoney1")}
+              value={formatINR(Math.abs(diff))}
+              tone={diff > 0 ? "bad" : "good"}
+            />
+          </Card>
 
-        </div>
-
-        {/* ✅ Present Workers Section */}
-          <div className="mb-8">
-            <h2 className="text-lg font-semibold text-black mb-4">
-              {t("dashboard.presentHalf")}
-            </h2>
-            {presentWorkers.length === 0 ? (
-              <p className="text-gray-500">{t("dashboard.noAttendanceMarked")}</p>
-            ) : (
-              <ul className="bg-white border border-black rounded shadow divide-y text-black">
-                {presentWorkers.map((w) => {
-                  const todayStatus = w.attendance.find((a) =>
-                    a.date.startsWith(new Date().toISOString().split("T")[0])
-                  )?.status;
-
-                  const capitalizedStatus =
-                    todayStatus?.charAt(0).toUpperCase() + todayStatus?.slice(1);
-
-                  return (
-                    <li key={w._id} className="p-3">
-                      {w.firstName} {w.lastName}{" "}
-                      <span className="text-sm text-gray-500">
-                        ({capitalizedStatus})
-                      </span>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+            {[
+              { href: "/payouts", label: t("dashboard.makePayment"), icon: BanknotesIcon, tone: "info" },
+              { href: "/borrow", label: t("dashboard.recordBorrow"), icon: ArrowsRightLeftIcon, tone: "bad" },
+              { href: "/workers/add", label: t("dashboard.addWorker"), icon: UserPlusIcon, tone: "brand" },
+            ].map(({ href, label, icon, tone }) => (
+              <Link key={href} href={href} className="flex items-center gap-3 rounded-xl border border-line bg-surface p-3 text-sm font-medium text-ink transition-colors hover:bg-subtle">
+                <IconChip icon={icon} tone={tone} />
+                {label}
+              </Link>
+            ))}
           </div>
+        </>
+      )}
 
+      <div className="grid gap-10 lg:grid-cols-2">
+        <section>
+          <SectionTitle>{t("dashboard.presentHalf")}</SectionTitle>
+          {presentWorkers.length === 0 ? (
+            <p className="text-sm text-faint">{t("dashboard.noAttendanceMarked")}</p>
+          ) : (
+            <List>
+              {presentWorkers.map(({ worker, status: s }) => (
+                <ListItem key={worker._id} className="flex items-center gap-3">
+                  <Avatar first={worker.firstName} last={worker.lastName} />
+                  <span className="flex-1 truncate text-sm text-ink">
+                    {worker.firstName} {worker.lastName}
+                  </span>
+                  <StatusPill status={s}>{s === "half" ? t("attendance.half") : t("attendance.present")}</StatusPill>
+                </ListItem>
+              ))}
+            </List>
+          )}
+        </section>
 
-        {/* Quick Actions */}
-        <h2 className="text-lg font-semibold text-black mb-4">{t("dashboard.quickActions")}</h2>
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-8">
-          <ActionButton onClick={handleAddWorker} label={t("dashboard.addWorker")} />
-          <ActionButton onClick={handleMarkAttendance} label={t("dashboard.markAttendance")} />
-          <ActionButton onClick={handleBorrow} label={t("dashboard.recordBorrow")}/>
-          <ActionButton onClick={handlePayment} label={t("dashboard.makePayment")} />
-        </div>
-        
-
-
-
-        {/* Recent Activity */}
-        <h2 className="text-lg font-semibold text-black mb-4">
-          {t("dashboard.recentActivity")}
-        </h2>
-        {activitiesLoading ? (
-          <p className="text-center text-black">Loading activities...</p>
-        ) : activitiesError ? (
-          <p className="text-center text-red-600">{activitiesError}</p>
-        ) : (
-          <ul className="bg-white text-black border border-black shadow rounded-lg divide-y">
-            {recentActivities.length === 0 ? (
-              <li className="p-4 text-gray-500">{t("dashboard.noRecentActivity")}</li>
-            ) : (
-              recentActivities.map((a) => {
-                let text = "";
-
-                if (a.type === "salary") {
-                  if (a.transactionType === "debit") {
-                    text = `Paid ₹${a.amount.toLocaleString(
-                      "en-IN"
-                    )} to ${a.worker?.firstName || "Worker"}`;
-                  } else {
-                    text = `${
-                      a.worker?.firstName || "Worker"
-                    } earned ₹${a.amount.toLocaleString("en-IN")} (${
-                      a.note || "Salary"
-                    }) (Pending Payout)`;
-                  }
-                } else if (a.type === "borrow") {
-                  if (a.transactionType === "repay") {
-                    text = `${a.worker?.firstName || "Worker"} ${
-                      a.worker?.lastName || ""
-                    } repaid ₹${a.amount.toLocaleString("en-IN")}`;
-                  } else {
-                    text = `${a.worker?.firstName || "Worker"} ${
-                      a.worker?.lastName || ""
-                    } borrowed ₹${a.amount.toLocaleString("en-IN")}`;
-                    if (a.note?.startsWith("Initial")) {
-                      text += " (Initial)";
-                    }
-                  }
-                } else if (
-                  ["worker_archived", "worker_deleted", "worker_added"].includes(
-                    a.type
-                  )
-                ) {
-                  text = `${a.note}`;
-                }
-
+        <section>
+          <SectionTitle>{t("dashboard.recentActivity")}</SectionTitle>
+          {activitiesLoading ? (
+            <Loading />
+          ) : activitiesError ? (
+            <Notice tone="error">{activitiesError}</Notice>
+          ) : recentActivities.length === 0 ? (
+            <p className="text-sm text-faint">{t("dashboard.noRecentActivity")}</p>
+          ) : (
+            <List>
+              {recentActivities.map((a) => {
+                const { text, kind } = describeActivity(a);
                 return (
-                  <li key={a._id} className="p-4">
-                    <div className="text-black">{text}</div>
-                    <div className="text-xs text-gray-500">
-                      {new Date(a.date).toLocaleString("en-IN", {
-                        dateStyle: "medium",
-                        timeStyle: "short",
-                      })}
+                  <ListItem key={a._id} className="flex items-center gap-3">
+                    <ActivityIcon kind={kind} />
+                    <div className="min-w-0">
+                      <p className="truncate text-sm text-ink">{text}</p>
+                      <p className="text-xs text-faint">{formatDateTime(a.date)}</p>
                     </div>
-                  </li>
+                  </ListItem>
                 );
-              })
-            )}
-          </ul>
-        )}
-      </main>
+              })}
+            </List>
+          )}
+        </section>
+      </div>
+
+      {workersCount > 0 && (
+        <section>
+          <SectionTitle action={<Button variant="ghost" size="sm" href="/workers">{t("navlinks.workers")} →</Button>}>
+            {t("dashboard.workerList")}
+          </SectionTitle>
+          <List>
+            {workers.map((worker) => (
+              <ListItem key={worker._id} className="flex items-center gap-3">
+                <Avatar first={worker.firstName} last={worker.lastName} />
+                <span className="flex-1 truncate text-sm text-ink">
+                  {worker.firstName} {worker.lastName}
+                </span>
+                <span className="text-sm tabular-nums text-muted">
+                  {formatINR(worker.wageAmount)}/{worker.wageType === "daily" ? t("common.perDay") : t("common.perMonth")}
+                </span>
+              </ListItem>
+            ))}
+          </List>
+        </section>
+      )}
     </div>
   );
 }

@@ -1,44 +1,38 @@
 import dbConnect from "@/lib/dbConnect";
-import Worker from "@/models/worker";
 import BorrowTransaction from "@/models/borrowTransaction";
-import { getToken } from "next-auth/jwt";
-
-const secret = process.env.NEXTAUTH_SECRET;
+import { getOwnerId, unauthorized, workerNotFound, findOwnedWorker } from "@/lib/session";
 
 export async function POST(req, { params }) {
+  const ownerId = await getOwnerId(req);
+  if (!ownerId) return unauthorized();
+
   try {
-    const { id } =await params;
+    const { id } = await params;
     await dbConnect();
 
-    const token = await getToken({ req, secret, secureCookie: process.env.NODE_ENV === "production", });
-    if (!token) {
-      return Response.json({ success: false, message: "Unauthorized" }, { status: 401 });
-    }
-
-    const { amount, reason } = await req.json(); // ✅ get reason from client
-
-    if (!amount || amount <= 0) {
+    const { amount, reason } = await req.json();
+    const value = Number(amount);
+    if (!Number.isFinite(value) || value <= 0) {
       return Response.json({ success: false, message: "Invalid amount" }, { status: 400 });
     }
 
-    const worker = await Worker.findById(id);
-    if (!worker) {
-      return Response.json({ success: false, message: "Worker not found" }, { status: 404 });
-    }
+    // Ownership check: previously any logged-in owner could add debt to any worker.
+    const worker = await findOwnedWorker(ownerId, id);
+    if (!worker) return workerNotFound();
 
-    worker.borrowedAmount += Number(amount);
+    const oldAmount = worker.borrowedAmount;
+    worker.borrowedAmount = oldAmount + value;
     await worker.save();
 
-    // ✅ Create transaction log using reason
     await BorrowTransaction.create({
-    ownerId: token.id,
-    workerId: id,
-    type: "borrow",
-    amount: Number(amount),
-    note: reason ? reason : "Borrowed from owner",
-    oldAmount: Number(worker.borrowedAmount)-Number(amount),
-    newAmount: Number(worker.borrowedAmount)
-  });
+      ownerId,
+      workerId: worker._id,
+      type: "borrow",
+      amount: value,
+      note: reason?.trim() ? reason.trim() : "Borrowed from owner",
+      oldAmount,
+      newAmount: worker.borrowedAmount,
+    });
 
     return Response.json({
       success: true,

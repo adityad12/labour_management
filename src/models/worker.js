@@ -53,7 +53,10 @@ const WorkerSchema = new mongoose.Schema({
 }, { timestamps: true });
 
 
-// ✅ NEW: Proper unique index (NULL values allowed)
+// Every page lists "this owner's workers, oldest first".
+WorkerSchema.index({ OwnerId: 1, createdAt: 1 });
+
+// (Phone index below is unchanged; see docs/TICKETS.md T2.)
 WorkerSchema.index(
   { phone: 1 },
   {

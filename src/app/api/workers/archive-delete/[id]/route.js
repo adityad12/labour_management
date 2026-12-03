@@ -4,33 +4,22 @@ import dbConnect from "@/lib/dbConnect";
 import Worker from "@/models/worker";
 import Attendance from "@/models/attendance";
 import ArchivedWorker from "@/models/archivedWorker";
-import { getToken } from "next-auth/jwt";
 import borrowTransaction from "@/models/borrowTransaction";
 import salaryTransaction from "@/models/salaryTransaction";
-import RecentActivity from "@/models/recentActivity"; // ✅ import
-
-const secret = process.env.NEXTAUTH_SECRET;
+import RecentActivity from "@/models/recentActivity";
+import { getOwnerId, unauthorized, findOwnedWorker } from "@/lib/session";
 
 export async function POST(req, context) {
   try {
     await dbConnect();
 
-    const token = await getToken({
-      req,
-      secret,
-      secureCookie: process.env.NODE_ENV === "production",
-    });
-    if (!token?.sub) {
-      return NextResponse.json(
-        { success: false, message: "Unauthorized" },
-        { status: 401 }
-      );
-    }
+    const ownerId = await getOwnerId(req);
+    if (!ownerId) return unauthorized();
 
-    const { id } =await context.params;
+    const { id } = await context.params;
 
-    // 1. Find the worker
-    const worker = await Worker.findOne({ _id: id, OwnerId: token.id });
+    // 1. Find the worker (must belong to this owner)
+    const worker = await findOwnedWorker(ownerId, id);
     if (!worker) {
       return NextResponse.json(
         { success: false, message: "Worker not found" },
@@ -58,7 +47,7 @@ export async function POST(req, context) {
 
     // 4. Log to RecentActivity ✅
     await RecentActivity.create({
-      ownerId: token.id,
+      ownerId,
       workerId: worker._id,
       type: "worker_archived",
       note: `Archived ${worker.firstName} ${worker.lastName}`,

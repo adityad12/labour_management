@@ -1,20 +1,17 @@
-import  dbConnect  from "@/lib/dbConnect";
-import Worker from "@/models/worker";
+import dbConnect from "@/lib/dbConnect";
+import { getOwnerId, unauthorized, workerNotFound, findOwnedWorker } from "@/lib/session";
 
 export async function GET(req, { params }) {
+  const ownerId = await getOwnerId(req);
+  if (!ownerId) return unauthorized();
+
   try {
-    const { id } = await params; 
+    const { id } = await params;
     await dbConnect();
-    const worker = await Worker.findById(id);
+    const worker = await findOwnedWorker(ownerId, id);
+    if (!worker) return workerNotFound();
 
-    if (!worker) {
-      return Response.json({ success: false, message: "Worker not found" }, { status: 404 });
-    }
-
-    return Response.json({
-      success: true,
-      borrowedAmount: worker.borrowedAmount,
-    });
+    return Response.json({ success: true, borrowedAmount: worker.borrowedAmount });
   } catch (error) {
     console.error("Error fetching borrowed amount:", error);
     return Response.json({ success: false, message: "Server error" }, { status: 500 });

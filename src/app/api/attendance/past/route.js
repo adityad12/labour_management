@@ -1,128 +1,72 @@
-// /app/api/attendance/past/route.js
+// /app/api/attendance/past/route.js — mark attendance for an earlier day
 import { NextResponse } from "next/server";
-import { getToken } from "next-auth/jwt";
 import dbConnect from "@/lib/dbConnect";
-import Worker from "@/models/worker";
 import Attendance from "@/models/attendance";
 import SalaryTransaction from "@/models/salaryTransaction";
-
-const secret = process.env.NEXTAUTH_SECRET;
-
-// Convert YYYY-MM-DD into a LOCAL DATE range (safe on Vercel)
-function toLocalDayRange(dateISO) {
-  const [yyyy, mm, dd] = dateISO.split("-");
-  const d = new Date(yyyy, mm - 1, dd); // safe local creation
-
-  const start = new Date(d);
-  start.setHours(0, 0, 0, 0);
-
-  const end = new Date(d);
-  end.setHours(23, 59, 59, 999);
-
-  return { start, end };
-}
+import { getOwnerId, unauthorized, workerNotFound, findOwnedWorker } from "@/lib/session";
+import { isISODay, istNoon, istDayFilter } from "@/lib/dates";
+import { creditFor, isValidStatus } from "@/lib/wages";
 
 export async function POST(req) {
+  const ownerId = await getOwnerId(req);
+  if (!ownerId) return unauthorized();
+
   try {
     await dbConnect();
 
-    const token = await getToken({ req, secret });
-    if (!token)
-      return NextResponse.json(
-        { success: false, message: "Unauthorized" },
-        { status: 401 }
-      );
-
     const { workerId, status, date } = await req.json();
+    const normalized = String(status || "").toLowerCase();
 
-    if (!workerId || !status || !date) {
+    if (!workerId || !isValidStatus(normalized) || !isISODay(date)) {
       return NextResponse.json(
         { success: false, message: "Missing fields (workerId, status, date)" },
         { status: 400 }
       );
     }
 
-    const worker = await Worker.findById(workerId);
-    if (!worker)
-      return NextResponse.json(
-        { success: false, message: "Worker not found" },
-        { status: 404 }
-      );
-
-    // Safe local range
-    const { start, end } = toLocalDayRange(date);
+    // Ownership check (missing before).
+    const worker = await findOwnedWorker(ownerId, workerId);
+    if (!worker) return workerNotFound();
 
     const existing = await Attendance.findOne({
-      workerId,
-      $expr: {
-        $eq: [
-          {
-            $dateToString: {
-              format: "%Y-%m-%d",
-              date: "$date",
-              timezone: "Asia/Kolkata",
-            }
-          },
-          date
-        ]
-      }
+      workerId: worker._id,
+      date: istDayFilter(date),
     });
-
-
     if (existing) {
-      return NextResponse.json({
-        success: false,
-        message: "Attendance already marked for this date",
-      });
+      return NextResponse.json(
+        { success: false, message: "Attendance already marked for this date" },
+        { status: 400 }
+      );
     }
 
-    // Create attendance at LOCAL noon (safe)
-    const [yyyy, mm, dd] = date.split("-");
-    const attendanceDate = new Date(yyyy, mm - 1, dd);
-    attendanceDate.setHours(12, 0, 0, 0);
+    // Noon IST on that day: always the right IST date, whatever the server timezone.
+    const attendanceDate = istNoon(date);
 
     const newAttendance = await Attendance.create({
-      workerId,
-      status: status.toLowerCase(),
-      remarks: "",
+      workerId: worker._id,
+      status: normalized,
       date: attendanceDate,
     });
 
-    // Salary credit
-    let creditAmount = 0;
-    if (status.toLowerCase() === "present") {
-      creditAmount = worker.wageAmount;
-    } else if (status.toLowerCase() === "half") {
-      creditAmount = worker.wageAmount / 2;
-    }
-
+    const creditAmount = creditFor(normalized, worker.wageAmount);
     if (creditAmount > 0) {
       await SalaryTransaction.create({
-        ownerId: token.id,
-        workerId,
+        ownerId,
+        workerId: worker._id,
         type: "credit",
         amount: creditAmount,
         note: `Attendance marked: ${status}`,
-        oldBalance: Number(worker.dueSalary),
-        newBalance: Number(worker.dueSalary) + Number(creditAmount),
+        oldBalance: worker.dueSalary,
+        newBalance: worker.dueSalary + creditAmount,
         date: attendanceDate,
       });
-
       worker.dueSalary += creditAmount;
       await worker.save();
     }
 
-    return NextResponse.json({
-      success: true,
-      attendance: newAttendance,
-      credited: creditAmount,
-    });
-
+    return NextResponse.json({ success: true, attendance: newAttendance, credited: creditAmount });
   } catch (err) {
     console.error("past attendance error:", err);
-    return NextResponse.json(
-      { success: false, message: "Server error: " + err.message },
-      { status: 500 }
-    );
+    return NextResponse.json({ success: false, message: "Server error" }, { status: 500 });
   }
 }

@@ -1,9 +1,8 @@
 // src/app/api/owner/delete/route.js
 
 import { NextResponse } from "next/server";
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/auth";
 import dbConnect from "@/lib/dbConnect";
+import { getOwnerId, unauthorized } from "@/lib/session";
 
 import User from "@/models/user";
 import Worker from "@/models/worker";
@@ -13,16 +12,12 @@ import BorrowTransaction from "@/models/borrowTransaction";
 import SalaryTransaction from "@/models/salaryTransaction";
 import RecentActivity from "@/models/recentActivity";
 
-export async function DELETE() {
+export async function DELETE(req) {
+  const ownerId = await getOwnerId(req);
+  if (!ownerId) return unauthorized();
+
   try {
     await dbConnect();
-
-    const session = await getServerSession(authOptions);
-    if (!session || !session.user?.id) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
-
-    const ownerId = session.user.id;
 
     // 1. Find all workers of this owner
     const workers = await Worker.find({ OwnerId: ownerId }).select("_id");

@@ -14,5 +14,10 @@ const SalaryTransactionSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
+// Owner-wide lists (ledger, payouts, dashboard) newest first,
+// and one worker's history newest first.
+SalaryTransactionSchema.index({ ownerId: 1, date: -1 });
+SalaryTransactionSchema.index({ workerId: 1, date: -1 });
+
 export default mongoose.models.SalaryTransaction || mongoose.model("SalaryTransaction", SalaryTransactionSchema);
 

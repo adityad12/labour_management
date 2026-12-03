@@ -67,6 +67,8 @@
     "noActivity" : "No recent activity",
     "phone" : "Phone",
     "perDay" : "day",
+    "perMonth": "month",
+    "view": "View",
     "all": "All",
     "salary": "Salary",
     "borrow": "Borrow",
@@ -215,7 +217,12 @@
     "lockedPayoutDone": "Locked (Payout Done)",
     "noWorkersPresent": "No workers present.",
     "noHalfDayWorkers": "No half day workers.",
-    "noAbsentWorkers": "No absent workers."
+    "noAbsentWorkers": "No absent workers.",
+    "tabToday": "Today",
+    "tabEdit": "Edit today",
+    "tabPast": "Previous days",
+    "tabByDate": "By date",
+    "thisWeek": "This week"
 
   },
 

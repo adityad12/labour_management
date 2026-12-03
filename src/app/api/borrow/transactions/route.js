@@ -1,32 +1,22 @@
-import { getToken } from "next-auth/jwt";
 import dbConnect from "@/lib/dbConnect";
 import BorrowTransaction from "@/models/borrowTransaction"; // uses model name "BorrowTransaction"
 import Worker from "@/models/worker";
+import { getOwnerId, unauthorized } from "@/lib/session";
 
-const secret = process.env.NEXTAUTH_SECRET;
 
 export async function GET(req) {
   try {
-    const token = await getToken({ 
-      req, 
-      secret, 
-      secureCookie: process.env.NODE_ENV === "production",
-    });
+    const ownerId = await getOwnerId(req);
 
-    if (!token?.sub) {
-      return new Response(
-        JSON.stringify({ success: false, message: "Unauthorized" }), 
-        { status: 401 }
-      );
-    }
+    if (!ownerId) return unauthorized();
 
     const { searchParams } = new URL(req.url);
     const limit = Math.min(parseInt(searchParams.get("limit") || "10", 10), 100); // default 10, cap 100
 
     await dbConnect();
 
-    // Use token.id directly, since ownerId is now a string
-    const transactions = await BorrowTransaction.find({ ownerId: token.id })
+    // Use ownerId directly, since ownerId is now a string
+    const transactions = await BorrowTransaction.find({ ownerId: ownerId })
       .sort({ createdAt: -1 })
       .limit(limit)
       .populate("workerId", "firstName lastName"); // get worker name

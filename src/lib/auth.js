@@ -5,6 +5,7 @@ import GoogleProvider from "next-auth/providers/google";
 import dbConnect from "@/lib/dbConnect";
 import User from "@/models/user";
 import bcrypt from "bcryptjs";
+import { normalizeEmail } from "@/lib/validation";
 
 export const authOptions = {
   providers: [
@@ -19,11 +20,12 @@ export const authOptions = {
         try {
           await dbConnect();
 
-          // Make sure to select password explicitly
-          const user = await User.findOne({ email: credentials.email }).select("+password");
+          // Make sure to select password explicitly (it has `select: false`).
+          const user = await User.findOne({ email: normalizeEmail(credentials?.email) }).select("+password");
 
           if (!user) throw new Error("Invalid credentials");
           if (!user.isVerified) throw new Error("EmailNotVerified");
+          if (!user.password) throw new Error("Invalid credentials"); // Google-only account
 
           const isValid = await bcrypt.compare(credentials.password, user.password);
           if (!isValid) throw new Error("Invalid credentials");

@@ -1,30 +1,25 @@
-'use client';
+"use client";
 
-import { useRouter } from 'next/navigation';
-import { useSession } from 'next-auth/react';
-import { useTranslation } from 'react-i18next';
+import { useRouter } from "next/navigation";
+import { useSession } from "next-auth/react";
+import { useTranslation } from "react-i18next";
+import { Button } from "@/app/components/ui";
 
+// Logged in -> dashboard. Logged out -> registration.
 export default function GetStartedButton({ textKey = "landing.get_started" }) {
   const router = useRouter();
   const { data: session, status } = useSession();
   const { t } = useTranslation();
 
-  const handleClick = () => {
-    if (status === 'loading') return;
-
-    if (session) {
-      router.push('/dashboard'); 
-    } else {
-      router.push('/owner/register'); 
-    }
-  };
-
   return (
-    <button
-      onClick={handleClick}
-      className="bg-blue-700 text-white px-6 py-3 rounded-full text-lg hover:bg-blue-800"
+    <Button
+      size="lg"
+      onClick={() => {
+        if (status === "loading") return;
+        router.push(session ? "/dashboard" : "/owner/register");
+      }}
     >
-      {t(textKey)}
-    </button>
+      {t(textKey)} →
+    </Button>
   );
 }

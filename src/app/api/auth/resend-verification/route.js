@@ -4,12 +4,14 @@ import User from "@/models/user";
 import { NextResponse } from "next/server";
 import crypto from "crypto";
 import nodemailer from "nodemailer";
+import { normalizeEmail } from "@/lib/validation";
 
 export async function POST(req) {
   try {
     await dbConnect();
 
-    const { email } = await req.json();
+    const { email: rawEmail } = await req.json();
+    const email = normalizeEmail(rawEmail);
 
     if (!email) {
       return NextResponse.json(

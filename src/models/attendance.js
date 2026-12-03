@@ -30,4 +30,9 @@ const attendanceSchema = new mongoose.Schema({
   ],
 }, { timestamps: true });
 
+// Almost every query is "this worker (or these workers) on this day / range".
+// A compound index on (workerId, date) answers those without scanning the
+// whole collection. Mongoose creates it automatically on startup (autoIndex).
+attendanceSchema.index({ workerId: 1, date: 1 });
+
 export default mongoose.models.Attendance || mongoose.model("Attendance", attendanceSchema);

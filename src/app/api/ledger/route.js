@@ -1,26 +1,17 @@
 // /app/api/ledger/route.js
 import { NextResponse } from "next/server";
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/auth"; // adjust if path is different
 import dbConnect from "@/lib/dbConnect";
 import SalaryTransaction from "@/models/salaryTransaction";
 import BorrowTransaction from "@/models/borrowTransaction";
-import Worker from "@/models/worker";
+import { getOwnerId, unauthorized } from "@/lib/session";
+import { isISODay, istDayRange } from "@/lib/dates";
 
 export async function GET(request) {
-  await dbConnect();
+  const ownerId = await getOwnerId(request);
+  if (!ownerId) return unauthorized();
 
   try {
-    // 🔐 Get logged in user
-    const session = await getServerSession(authOptions);
-    if (!session || !session.user?.id) {
-      return NextResponse.json(
-        { success: false, error: "Unauthorized" },
-        { status: 401 }
-      );
-    }
-
-    const ownerId = session.user.id; // matches your schema field
+    await dbConnect();
 
     const { searchParams } = new URL(request.url);
     const workerId = searchParams.get("workerId");
@@ -31,61 +22,39 @@ export async function GET(request) {
     const endDate = searchParams.get("endDate");
 
     // --- Limit Handling ---
-    let limit = limitParam === "all" ? 0 : parseInt(limitParam, 10);
+    let limit = limitParam === "all" ? 0 : parseInt(limitParam, 10) || 10;
 
-    // --- Date Filter ---
+    // --- Date Filter (whole IST days, inclusive) ---
+    // Bug fix: new Date("YYYY-MM-DD") is UTC midnight, i.e. 05:30 IST, so
+    // entries between 00:00 and 05:30 IST fell outside the chosen range.
     let dateFilter = {};
-    if (startDate || endDate) {
+    if (isISODay(startDate) || isISODay(endDate)) {
       dateFilter.date = {};
-      if (startDate) dateFilter.date.$gte = new Date(startDate);
-      if (endDate) {
-        let end = new Date(endDate);
-        end.setHours(23, 59, 59, 999); // include full endDate
-        dateFilter.date.$lte = end;
-      }
+      if (isISODay(startDate)) dateFilter.date.$gte = istDayRange(startDate).start;
+      if (isISODay(endDate)) dateFilter.date.$lte = istDayRange(endDate).end;
     }
 
-    let transactions = [];
+    const query = { ownerId, ...dateFilter };
+    if (workerId) query.workerId = workerId;
 
-    // --- Salary Transactions ---
-    if (category === "salary" || category === "both") {
-      const salaryQuery = { ownerId, ...dateFilter };
-      if (workerId) salaryQuery.workerId = workerId;
-
-      const salaryTxns = await SalaryTransaction.find(salaryQuery)
+    const fetchTx = (Model) =>
+      Model.find(query)
         .populate("workerId", "firstName lastName")
         .sort({ date: -1 })
         .limit(limit === 0 ? undefined : limit)
         .lean();
 
-      transactions = transactions.concat(
-        salaryTxns.map((t) => ({
-          ...t,
-          category: "salary",
-          type: t.type, // already "credit" | "debit"
-        }))
-      );
-    }
+    // Salary and borrow lists are independent: fetch them at the same time
+    // (before: one after the other).
+    const [salaryTxns, borrowTxns] = await Promise.all([
+      category === "salary" || category === "both" ? fetchTx(SalaryTransaction) : [],
+      category === "borrow" || category === "both" ? fetchTx(BorrowTransaction) : [],
+    ]);
 
-    // --- Borrow Transactions ---
-    if (category === "borrow" || category === "both") {
-      const borrowQuery = { ownerId, ...dateFilter };
-      if (workerId) borrowQuery.workerId = workerId;
-
-      const borrowTxns = await BorrowTransaction.find(borrowQuery)
-        .populate("workerId", "firstName lastName")
-        .sort({ date: -1 })
-        .limit(limit === 0 ? undefined : limit)
-        .lean();
-
-      transactions = transactions.concat(
-        borrowTxns.map((t) => ({
-          ...t,
-          category: "borrow",
-          type: t.type === "borrow" ? "debit" : "credit", // normalize
-        }))
-      );
-    }
+    let transactions = [
+      ...salaryTxns.map((t) => ({ ...t, category: "salary", type: t.type })), // "credit" | "debit"
+      ...borrowTxns.map((t) => ({ ...t, category: "borrow", type: t.type === "borrow" ? "debit" : "credit" })), // normalize
+    ];
 
     // --- Sort by date (latest first) ---
     transactions.sort((a, b) => new Date(b.date) - new Date(a.date));
@@ -98,9 +67,6 @@ export async function GET(request) {
     return NextResponse.json({ success: true, transactions });
   } catch (err) {
     console.error(err);
-    return NextResponse.json(
-      { success: false, error: err.message },
-      { status: 500 }
-    );
+    return NextResponse.json({ success: false, error: "Server error" }, { status: 500 });
   }
 }

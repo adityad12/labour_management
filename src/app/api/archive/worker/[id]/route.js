@@ -1,35 +1,25 @@
 // src/app/api/archive/worker/[id]/route.js
 import { NextResponse } from "next/server";
-import { getToken } from "next-auth/jwt";
 import dbConnect from "@/lib/dbConnect";
 import ArchivedWorker from "@/models/archivedWorker";
 import RecentActivity from "@/models/recentActivity"; // ✅ import
+import { getOwnerId, unauthorized } from "@/lib/session";
 
-const secret = process.env.NEXTAUTH_SECRET;
 
 export async function DELETE(req, { params }) {
   try {
     await dbConnect();
 
-    const token = await getToken({
-      req,
-      secret,
-      secureCookie: process.env.NODE_ENV === "production",
-    });
+    const ownerId = await getOwnerId(req);
 
-    if (!token?.sub) {
-      return NextResponse.json(
-        { success: false, error: "Unauthorized" },
-        { status: 401 }
-      );
-    }
+    if (!ownerId) return unauthorized();
 
     const { id } =await params;
 
     // Ensure the archived worker belongs to the logged-in owner
     const worker = await ArchivedWorker.findOne({
       _id: id,
-      OwnerId: token.id,
+      OwnerId: ownerId,
     });
 
     if (!worker) {
@@ -47,7 +37,7 @@ export async function DELETE(req, { params }) {
 
     // ✅ Add entry in RecentActivity
     await RecentActivity.create({
-      ownerId: token.id,
+      ownerId: ownerId,
       workerId: _id,
       type: "worker_deleted",
       note: `Permanently deleted ${firstName} ${lastName}`,

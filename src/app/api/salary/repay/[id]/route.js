@@ -1,74 +1,69 @@
-// /app/api/salary/repay/[id]/route.js
+// /app/api/salary/repay/[id]/route.js — repay a loan out of the worker's due salary
 import dbConnect from "@/lib/dbConnect";
-import Worker from "@/models/worker";
 import SalaryTransaction from "@/models/salaryTransaction";
 import BorrowTransaction from "@/models/borrowTransaction";
-import { getToken } from "next-auth/jwt";
-
-const secret = process.env.NEXTAUTH_SECRET;
+import { getOwnerId, unauthorized, workerNotFound, findOwnedWorker } from "@/lib/session";
+import { maxRepayFromSalary } from "@/lib/wages";
 
 export async function POST(req, { params }) {
+  const ownerId = await getOwnerId(req);
+  if (!ownerId) return unauthorized();
+
   try {
-    const { id } =await params; // workerId
+    const { id } = await params; // workerId
     await dbConnect();
 
-    // ✅ Auth check
-    const token = await getToken({
-      req,
-      secret,
-      secureCookie: process.env.NODE_ENV === "production",
-    });
-    if (!token) {
-      return Response.json({ success: false, message: "Unauthorized" }, { status: 401 });
-    }
-
     const { amount } = await req.json();
-
-    if (!amount || amount <= 0) {
+    const value = Number(amount);
+    if (!Number.isFinite(value) || value <= 0) {
       return Response.json({ success: false, message: "Invalid amount" }, { status: 400 });
     }
 
-    const worker = await Worker.findById(id);
-    if (!worker) {
-      return Response.json({ success: false, message: "Worker not found" }, { status: 404 });
+    const worker = await findOwnedWorker(ownerId, id);
+    if (!worker) return workerNotFound();
+
+    // Bug fix: both balances used to be clamped to 0 independently, so
+    // repaying ₹500 with only ₹100 of salary cleared ₹500 of debt.
+    const max = maxRepayFromSalary(worker);
+    if (value > max) {
+      return Response.json(
+        { success: false, message: `Amount cannot exceed ₹${max} (the smaller of due salary and borrowed amount)` },
+        { status: 400 }
+      );
     }
 
-    // ✅ 1. Deduct salary
-    worker.dueSalary = (worker.dueSalary || 0) - Number(amount);
-    if (worker.dueSalary < 0) worker.dueSalary = 0;
+    const oldBalance = worker.dueSalary;
+    const oldAmount = worker.borrowedAmount;
+    worker.dueSalary = oldBalance - value;
+    worker.borrowedAmount = oldAmount - value;
     await worker.save();
 
+    const now = new Date();
     await SalaryTransaction.create({
-    ownerId: token.id,
-    workerId: id,
-    type: "debit", // ✅ instead of "deduction"
-    amount: Number(amount),
-    note:"Repayment salary deduction",
-    oldBalance: Number(worker.dueSalary)+Number(amount),
-    newBalance: Number(worker.dueSalary),
-    date: new Date(),
+      ownerId,
+      workerId: worker._id,
+      type: "debit",
+      amount: value,
+      note: "Repayment salary deduction",
+      oldBalance,
+      newBalance: worker.dueSalary,
+      date: now,
     });
-
-
-    // ✅ 2. Reduce borrowed amount
-    worker.borrowedAmount = Math.max(0, worker.borrowedAmount - Number(amount));
-    await worker.save();
-
     await BorrowTransaction.create({
-      ownerId: token.id,
-      workerId: id,
+      ownerId,
+      workerId: worker._id,
       type: "repay",
-      amount: Number(amount),
+      amount: value,
       note: "Repaid from salary",
-      oldAmount: Number(worker.borrowedAmount)+Number(amount),
-      newAmount: Number(worker.borrowedAmount),
-      date: new Date(),
+      oldAmount,
+      newAmount: worker.borrowedAmount,
+      date: now,
     });
 
     return Response.json({
       success: true,
       message: "Repayment processed (salary deducted + borrow reduced)",
-      salaryBalance: worker.salaryBalance,
+      salaryBalance: worker.dueSalary, // was `worker.salaryBalance`, always undefined
       updatedBorrowedAmount: worker.borrowedAmount,
     });
   } catch (error) {

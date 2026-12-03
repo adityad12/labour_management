@@ -22,6 +22,9 @@ const recentActivitySchema = new mongoose.Schema({
   },
 });
 
+// Dashboard feed: this owner's newest events.
+recentActivitySchema.index({ ownerId: 1, date: -1 });
+
 // Prevent model overwrite in dev
 export default mongoose.models.RecentActivity ||
   mongoose.model("RecentActivity", recentActivitySchema);

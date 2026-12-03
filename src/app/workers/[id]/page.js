@@ -1,12 +1,23 @@
-'use client';
+"use client";
 
-import React, { useState, useEffect } from "react";
+import { useState, useEffect } from "react";
 import { useSession } from "next-auth/react";
 import { useRouter, usePathname } from "next/navigation";
 import Calendar from "react-calendar";
 import "react-calendar/dist/Calendar.css";
-import { RadialBarChart, RadialBar, PolarAngleAxis } from "recharts";
 import { useTranslation } from "react-i18next";
+import { Button, Card, List, ListItem, Loading, Notice, PageHeader, Progress, Segmented, Select, Stat, cx } from "@/app/components/ui";
+import ActivityIcon, { amountColor } from "@/app/components/ActivityIcon";
+import { BanknotesIcon, ArrowUpRightIcon, ScaleIcon } from "@heroicons/react/24/outline";
+import { istDateString } from "@/lib/dates";
+import { formatDateTime, formatINR } from "@/lib/format";
+import { netBalance } from "@/lib/wages";
+
+// A calendar tile's local day as YYYY-MM-DD.
+const tileDay = (d) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+
+const TX_KIND = { borrow: "borrowed", repay: "repaid", credit: "earned", debit: "paid" };
 
 export default function WorkerPage() {
   const [worker, setWorker] = useState(null);
@@ -16,12 +27,11 @@ export default function WorkerPage() {
   const [viewType, setViewType] = useState("weekly");
   const [transactionFilter, setTransactionFilter] = useState(5);
   const [transactionType, setTransactionType] = useState("all");
-  const {t} = useTranslation()
+  const { t } = useTranslation();
 
-  const { data: session, status } = useSession();
+  const { status } = useSession();
   const router = useRouter();
-  const pathname = usePathname();
-  const id = pathname.split("/").pop();
+  const id = usePathname().split("/").pop();
 
   useEffect(() => {
     if (status === "unauthenticated") router.push("/");
@@ -29,225 +39,194 @@ export default function WorkerPage() {
 
   useEffect(() => {
     if (status !== "authenticated" || !id) return;
-
-    async function fetchWorkerAndTransactions() {
+    (async () => {
       try {
-        const res = await fetch(`/api/workers/attendance/${id}`, {
-          method: "GET",
-          credentials: "include",
-        });
-        const data = await res.json();
-        if (data.success) setWorker(data.worker);
-        else return setError("Worker not found");
-
-        const salaryRes = await fetch(`/api/workers/due-salary/${id}`, {
-          method: "GET",
-          credentials: "include",
-        });
-        const salaryData = await salaryRes.json();
-
-        const borrowRes = await fetch(`/api/workers/borrow-transactions/${id}`, {
-          method: "GET",
-          credentials: "include",
-        });
-        const borrowData = await borrowRes.json();
-
-        const combined = [
-          ...(salaryData.success ? salaryData.transactions : []),
-          ...(borrowData.success ? borrowData.transactions : []),
-        ].sort((a, b) => new Date(b.date) - new Date(a.date));
-
-        setTransactions(combined);
+        const data = await fetch(`/api/workers/attendance/${id}`, { credentials: "include" }).then((r) => r.json());
+        if (!data.success) return setError("Worker not found");
+        setWorker(data.worker);
+        const [salaryData, borrowData] = await Promise.all([
+          fetch(`/api/workers/due-salary/${id}`, { credentials: "include" }).then((r) => r.json()),
+          fetch(`/api/workers/borrow-transactions/${id}`, { credentials: "include" }).then((r) => r.json()),
+        ]);
+        setTransactions(
+          [...(salaryData.success ? salaryData.transactions : []), ...(borrowData.success ? borrowData.transactions : [])].sort(
+            (a, b) => new Date(b.date) - new Date(a.date)
+          )
+        );
       } catch (err) {
-        console.error("Failed to fetch worker or transactions:", err);
         setError(err.message || "Something went wrong");
       } finally {
         setLoading(false);
       }
-    }
-
-    fetchWorkerAndTransactions();
+    })();
   }, [status, id]);
 
-  if (loading) return <p className="text-black mt-20 text-center">Loading worker...</p>;
-  if (error) return <p className="text-red-600 mt-20 text-center">{error}</p>;
-  if (!worker) return <p className="text-black mt-20 text-center">No worker found.</p>;
+  if (loading) return <Loading />;
+  if (error) return <Notice tone="error">{error}</Notice>;
+  if (!worker) return <Notice>{t("common.noWorker")}</Notice>;
 
-  // --- Attendance helpers ---
-  const isSameDay = (d1, d2) =>
-    d1.getFullYear() === d2.getFullYear() &&
-    d1.getMonth() === d2.getMonth() &&
-    d1.getDate() === d2.getDate();
+  const statusByDay = new Map((worker.attendance || []).map((a) => [istDateString(a.date), a.status]));
 
   const getTileClassName = ({ date, view }) => {
-    if (view !== "month" || !worker?.attendance?.length) return "";
-    const record = worker.attendance.find((a) => isSameDay(new Date(a.date), date));
-    if (!record) return "";
-    switch (record.status) {
-      case "present": return "att-present";
-      case "half": return "att-half";
-      case "absent": return "att-absent";
-      default: return "";
-    }
+    if (view !== "month") return "";
+    const s = statusByDay.get(tileDay(date));
+    return s === "present" ? "att-present" : s === "half" ? "att-half" : s === "absent" ? "att-absent" : "";
   };
 
-  const getAttendanceData = () => {
-    if (!worker?.attendance) return { score: 0, total: 0 };
+  // Weekly / monthly score: present = 1, half = 0.5, over marked days.
+  const counts = (() => {
     const today = new Date();
     let start, end;
-
     if (viewType === "weekly") {
       start = new Date(today);
-      start.setDate(today.getDate() - ((today.getDay() + 6) % 7)); // start of week
+      start.setDate(today.getDate() - ((today.getDay() + 6) % 7));
       end = new Date(start);
       end.setDate(start.getDate() + 6);
     } else {
       start = new Date(today.getFullYear(), today.getMonth(), 1);
       end = new Date(today.getFullYear(), today.getMonth() + 1, 0);
     }
-
-    let score = 0, total = 0;
+    const c = { present: 0, half: 0, absent: 0 };
     for (let d = new Date(start); d <= end; d.setDate(d.getDate() + 1)) {
-      const record = worker.attendance.find((a) => isSameDay(new Date(a.date), d));
-      if (!record) continue;
-      total++;
-      if (record.status === "present") score += 1;
-      else if (record.status === "half") score += 0.5;
+      const s = statusByDay.get(tileDay(d));
+      if (s) c[s]++;
     }
-    return { score, total };
-  };
-
-  const { score, total } = getAttendanceData();
-  const percentage = total > 0 ? (score / total) * 100 : 0;
-  const chartData = [{ name: `${viewType} Progress`, value: percentage, fill: "#22c55e" }];
+    return c;
+  })();
+  const total = counts.present + counts.half + counts.absent;
+  const score = counts.present + counts.half * 0.5;
+  const ratio = total ? score / total : 0;
 
   const filteredTransactions = transactions
-    .filter(tx => {
-      if (transactionType === "all") return true;
+    .filter((tx) => {
       if (transactionType === "salary") return tx.type === "credit" || tx.type === "debit";
       if (transactionType === "borrow") return tx.type === "borrow" || tx.type === "repay";
       return true;
     })
     .slice(0, transactionFilter === "all" ? undefined : transactionFilter);
 
-  const borrowed = worker.borrowedAmount || 0;
-  const due = worker.dueSalary || 0;
-
-  const rawDiff = borrowed - due;      // can be +, -, or 0
-  const absDiff = Math.abs(rawDiff);   // always positive for display
-
-  let colorClass = "text-black";       // default for zero
-
-  if (rawDiff > 0) {
-    colorClass = "text-red-600";       // borrowed > due
-  } else if (rawDiff < 0) {
-    colorClass = "text-green-600";     // due > borrowed
-  }
-
-  // --- Print handler ---
-  const handlePrint = () => {
-    window.print();
-  };
+  const { abs, diff } = netBalance(worker);
 
   return (
-    <div className="p-6">
-  {/* Worker name + Print button */}
-  <div className="flex justify-between items-center mb-2">
-    <h1 className="text-2xl text-black font-bold">
-      {worker.firstName} {worker.lastName}
-    </h1>
-    <button
-      onClick={handlePrint}
-      className="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700"
-    >
-      {t("common.print")}
-    </button>
-  </div>
-
-  <p className="text-black mb-1">{t("common.phone")}: {worker.phone}</p>
-  <p className="text-black mb-4">
-    {t("workers.wage")}: {worker.wageType === "daily" ? `₹${worker.wageAmount}/${t("common.perDay")}` : `₹${worker.wageAmount}/month`}
-  </p>
-
-      {/* Attendance + Chart */}
-      <div className="bg-white shadow-md p-4 rounded-lg flex flex-col md:flex-row gap-6">
-        <div className="flex-1">
-          <h2 className="text-xl text-black font-semibold mb-2">{t("workers.attendanceCalendar")}</h2>
-          <Calendar tileClassName={getTileClassName} className="border-none" showNeighboringMonth={false} />
-          <div className="mt-4 flex flex-wrap gap-4 text-black text-sm">
-            <span className="flex items-center gap-1"><span className="w-4 h-4 bg-green-500 rounded-full"></span> {t("workers.present")}</span>
-            <span className="flex items-center gap-1"><span className="w-4 h-4 bg-yellow-500 rounded-full"></span> {t("workers.half")}</span>
-            <span className="flex items-center gap-1"><span className="w-4 h-4 bg-red-500 rounded-full"></span> {t("workers.absent")}</span>
-            <span className="flex items-center gap-1"><span className="w-4 h-4 bg-gray-300 rounded-full"></span> {t("workers.notMarked")}</span>
-          </div>
-        </div>
-
-        <div className="flex-1 flex flex-col items-center justify-center">
-         <h2 className="text-xl text-black font-semibold mb-2">
-          {viewType === "weekly"
-            ? t("workers.weeklyAttendance")
-            : t("workers.monthlyAttendance")}
-        </h2>
-
-          <div className="flex gap-2 mb-4">
-            <button className={`px-3 py-1 rounded ${viewType === "weekly" ? "bg-blue-500 text-white" : "bg-gray-200 text-black"}`} onClick={() => setViewType("weekly")}>{t("workers.weekly")}</button>
-            <button className={`px-3 py-1 rounded ${viewType === "monthly" ? "bg-blue-500 text-white" : "bg-gray-200 text-black"}`} onClick={() => setViewType("monthly")}>{t("workers.monthly")}</button>
-          </div>
-          <RadialBarChart width={200} height={200} cx="50%" cy="50%" innerRadius="80%" outerRadius="100%" barSize={20} data={chartData} startAngle={90} endAngle={-270}>
-            <PolarAngleAxis type="number" domain={[0, 100]} angleAxisId={0} tick={false} />
-            <RadialBar background clockWise dataKey="value" cornerRadius={10} />
-          </RadialBarChart>
-          <p className="text-black mt-2 font-semibold">{score}/{total} Days</p>
-        </div>
-      </div>
-
-      {/* Salary + Borrow */}
-      <div className="bg-white shadow-md p-4 rounded-lg mt-6">
-        <h2 className="text-xl text-black font-semibold mb-2">{t("workers.salaryBorrowInfo")}</h2>
-        <p className="text-black font-medium mb-2">{t("workers.dueSalary")}: ₹{worker.dueSalary?.toLocaleString()}</p>
-        <p className="text-black font-medium mb-4">{t("workers.currentBorrowed")}: ₹{worker.borrowedAmount?.toLocaleString()}</p>
-          <p className={`font-medium mb-4 ${colorClass}`}>
-            {t("workers.currentBalance")}: ₹{absDiff.toLocaleString()}
-          </p>
-
-        <div className="flex items-center gap-2 mb-2">
-          <label className="text-black font-medium">{t("workers.type")}:</label>
-          <select className="border text-black px-2 py-1 rounded" value={transactionType} onChange={(e) => setTransactionType(e.target.value)}>
-            <option value="all">{t("common.all")}</option>
-            <option value="salary">{t("common.salary")}</option>
-            <option value="borrow">{t("common.borrow")}</option>
-          </select>
-        </div>
-
-        <div className="flex items-center gap-2 mb-2">
-          <label className="text-black font-medium">{t("workers.show")}:</label>
-          <select className="border text-black px-2 py-1 rounded" value={transactionFilter} onChange={(e) => setTransactionFilter(e.target.value === "all" ? "all" : parseInt(e.target.value))}>
-            <option value={5}>5</option>
-            <option value={10}>10</option>
-            <option value={20}>20</option>
-            <option value={50}>50</option>
-            <option value="all">{t("common.all")}</option>
-          </select>
-        </div>
-
-        <h3 className="text-lg text-black font-semibold mt-2 mb-2">{t("workers.recentTransactions")}</h3>
-        {filteredTransactions.length === 0 ? <p className="text-black">{t("workers.noTransactionsYet")}</p> :
-          <ul className="space-y-2">
-            {filteredTransactions.map(a => (
-              <li key={a._id} className="p-2 border rounded bg-gray-50">
-                <p className="text-black">
-                  {a.type === "borrow" ? <>Borrowed ₹{a.amount} for {a.note}</> :
-                  a.type === "repay" ? <>Repaid Loan ₹{a.amount} ({a.note})</> :
-                  a.type === "credit" ? <>Worker earned (Pending Payout) ({a.note}) ₹{a.amount}</> :
-                  a.type === "debit" ? <>Salary paid ₹{a.amount} ({a.note})</> :
-                  <>₹{a.amount}</>}
-                </p>
-                <div className="text-sm text-gray-500">{new Date(a.date).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}</div>
-              </li>
-            ))}
-          </ul>
+    <div className="space-y-10">
+      <PageHeader
+        back={{ href: "/workers", label: t("navlinks.workers") }}
+        title={`${worker.firstName} ${worker.lastName}`}
+        description={
+          <span className="flex flex-wrap gap-x-3">
+            {worker.phone && (
+              <a href={`tel:${worker.phone}`} className="hover:text-ink">
+                {worker.phone}
+              </a>
+            )}
+            <span>
+              {formatINR(worker.wageAmount)}/{worker.wageType === "daily" ? t("common.perDay") : t("common.perMonth")}
+            </span>
+          </span>
         }
-      </div>
+        actions={
+          <>
+            <Button variant="secondary" size="sm" href={`/workers/edit/${worker._id}`}>
+              {t("common.edit")}
+            </Button>
+            <Button variant="secondary" size="sm" onClick={() => window.print()}>
+              {t("common.print")}
+            </Button>
+          </>
+        }
+      />
+
+      <Card className="grid grid-cols-1 divide-y divide-line sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+        <Stat className="p-5" icon={BanknotesIcon} label={t("workers.dueSalary")} value={formatINR(worker.dueSalary)} tone="warn" />
+        <Stat className="p-5" icon={ArrowUpRightIcon} label={t("workers.currentBorrowed")} value={formatINR(worker.borrowedAmount)} tone="bad" />
+        <Stat className="p-5" icon={ScaleIcon} label={t("workers.currentBalance")} value={formatINR(abs)} tone={diff > 0 ? "bad" : "good"} />
+      </Card>
+
+      <section className="grid gap-6 md:grid-cols-[20rem_1fr]">
+        <Card className="p-3">
+          <Calendar tileClassName={getTileClassName} showNeighboringMonth={false} />
+        </Card>
+
+        <div>
+          <div className="mb-5 flex items-center justify-between gap-3">
+            <h2 className="text-sm font-medium text-muted">
+              {viewType === "weekly" ? t("workers.weeklyAttendance") : t("workers.monthlyAttendance")}
+            </h2>
+            <Segmented
+              size="sm"
+              value={viewType}
+              onChange={setViewType}
+              options={[
+                { value: "weekly", label: t("workers.weekly") },
+                { value: "monthly", label: t("workers.monthly") },
+              ]}
+            />
+          </div>
+          <p className="text-3xl font-semibold tracking-tight tabular-nums text-ink">
+            {Math.round(ratio * 100)}%<span className="ml-2 text-sm font-normal text-muted">{score}/{total} Days</span>
+          </p>
+          <Progress className="mt-3" value={ratio} tone="good" />
+          <dl className="mt-6 grid grid-cols-3 gap-4 text-sm">
+            {[
+              ["present", "workers.present", "text-good"],
+              ["half", "workers.half", "text-warn"],
+              ["absent", "workers.absent", "text-bad"],
+            ].map(([k, label, cls]) => (
+              <div key={k}>
+                <dt className="text-muted">{t(label)}</dt>
+                <dd className={cx("mt-0.5 text-lg font-semibold tabular-nums", cls)}>{counts[k]}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+      </section>
+
+      <section>
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-sm font-medium text-muted">{t("workers.recentTransactions")}</h2>
+          <div className="flex gap-2 print:hidden">
+            <Select className="!h-8 !w-auto !text-sm" value={transactionType} onChange={(e) => setTransactionType(e.target.value)} aria-label={t("workers.type")}>
+              <option value="all">{t("common.all")}</option>
+              <option value="salary">{t("common.salary")}</option>
+              <option value="borrow">{t("common.borrow")}</option>
+            </Select>
+            <Select
+              className="!h-8 !w-auto !text-sm"
+              value={transactionFilter}
+              onChange={(e) => setTransactionFilter(e.target.value === "all" ? "all" : parseInt(e.target.value))}
+              aria-label={t("workers.show")}
+            >
+              {[5, 10, 20, 50].map((n) => (
+                <option key={n} value={n}>{n}</option>
+              ))}
+              <option value="all">{t("common.all")}</option>
+            </Select>
+          </div>
+        </div>
+
+        {filteredTransactions.length === 0 ? (
+          <p className="text-sm text-faint">{t("workers.noTransactionsYet")}</p>
+        ) : (
+          <List>
+            {filteredTransactions.map((a) => (
+              <ListItem key={a._id} className="flex items-center gap-3">
+                <ActivityIcon kind={TX_KIND[a.type]} />
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm text-ink">
+                    {a.type === "borrow" ? <>Borrowed for {a.note}</>
+                      : a.type === "repay" ? <>Repaid Loan ({a.note})</>
+                      : a.type === "credit" ? <>Worker earned (Pending Payout) ({a.note})</>
+                      : a.type === "debit" ? <>Salary paid ({a.note})</>
+                      : null}
+                  </p>
+                  <p className="text-xs text-faint">{formatDateTime(a.date)}</p>
+                </div>
+                <p className={cx("shrink-0 text-sm font-medium tabular-nums", amountColor(TX_KIND[a.type]))}>{formatINR(a.amount)}</p>
+              </ListItem>
+            ))}
+          </List>
+        )}
+      </section>
     </div>
   );
 }

@@ -1,47 +1,47 @@
-// /app/api/workers/repay/[id]/route.js
+// /app/api/workers/repay/[id]/route.js — worker pays back cash they borrowed
 import dbConnect from "@/lib/dbConnect";
-import Worker from "@/models/worker";
 import BorrowTransaction from "@/models/borrowTransaction";
-import { getToken } from "next-auth/jwt";
-
-const secret = process.env.NEXTAUTH_SECRET;
+import { getOwnerId, unauthorized, workerNotFound, findOwnedWorker } from "@/lib/session";
 
 export async function POST(req, { params }) {
+  const ownerId = await getOwnerId(req);
+  if (!ownerId) return unauthorized();
+
   try {
-    const { id } =await params;
+    const { id } = await params;
     await dbConnect();
 
-    // ✅ Get owner from token
-    const token = await getToken({ req, secret, secureCookie: process.env.NODE_ENV === "production", });
-    if (!token) {
-      return Response.json({ success: false, message: "Unauthorized" }, { status: 401 });
-    }
-
     const { amount } = await req.json();
-
-    if (!amount || amount <= 0) {
+    const value = Number(amount);
+    if (!Number.isFinite(value) || value <= 0) {
       return Response.json({ success: false, message: "Invalid amount" }, { status: 400 });
     }
 
-    const worker = await Worker.findById(id);
-    if (!worker) {
-      return Response.json({ success: false, message: "Worker not found" }, { status: 404 });
+    const worker = await findOwnedWorker(ownerId, id);
+    if (!worker) return workerNotFound();
+
+    // Bug fix: the balance used to be clamped to 0 while the log still said
+    // oldAmount = 0 + amount, so the ledger showed money that never existed.
+    // The repay form already blocks this; now the server enforces it too.
+    if (value > worker.borrowedAmount) {
+      return Response.json(
+        { success: false, message: `Repay amount cannot exceed ₹${worker.borrowedAmount}` },
+        { status: 400 }
+      );
     }
 
-    worker.borrowedAmount -= Number(amount);
-    if (worker.borrowedAmount < 0) worker.borrowedAmount = 0;
-
+    const oldAmount = worker.borrowedAmount;
+    worker.borrowedAmount = oldAmount - value;
     await worker.save();
 
-    // ✅ Create transaction log with type + ownerId
     await BorrowTransaction.create({
-      ownerId: token.id,         // owner reference
-      workerId: id,
-      type: "repay",              // mark as repayment
-      amount: Number(amount),
+      ownerId,
+      workerId: worker._id,
+      type: "repay",
+      amount: value,
       note: "Repaid to owner",
-      oldAmount: Number(worker.borrowedAmount)+Number(amount),
-      newAmount: Number(worker.borrowedAmount),
+      oldAmount,
+      newAmount: worker.borrowedAmount,
       date: new Date(),
     });
 

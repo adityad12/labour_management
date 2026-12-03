@@ -3,59 +3,60 @@
 import { useEffect, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useTranslation } from "react-i18next";
+import { SparklesIcon, CheckCircleIcon } from "@heroicons/react/24/outline";
+import { Button } from "@/app/components/ui";
 
+const SEEN_KEY = "seenNewFeatures_v1.1";
 
+// Shown once per device (remembered in localStorage).
 export default function NewFeaturePopup() {
   const [show, setShow] = useState(false);
   const { t } = useTranslation();
 
   useEffect(() => {
-    const seen = localStorage.getItem("seenNewFeatures_v1.1");
-    if (!seen) {
+    if (!localStorage.getItem(SEEN_KEY)) {
       setShow(true);
-      localStorage.setItem("seenNewFeatures_v1.1", "true");
+      localStorage.setItem(SEEN_KEY, "true");
     }
   }, []);
 
   return (
     <AnimatePresence>
       {show && (
-        <>
-          {/* Background Overlay */}
+        <div className="fixed inset-0 z-[110] flex items-end justify-center p-4 sm:items-center">
           <motion.div
-            className="fixed inset-0 bg-black/40 backdrop-blur-sm z-40"
+            className="absolute inset-0 bg-ink/30"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
+            onClick={() => setShow(false)}
           />
-
-          {/* Popup Box */}
           <motion.div
-            className="fixed z-50 top-1/2 left-1/2 w-[90%] max-w-md -translate-x-1/2 -translate-y-1/2
-            bg-white rounded-2xl shadow-2xl p-6"
-            initial={{ opacity: 0, scale: 0.7, y: 50 }}
+            role="dialog"
+            aria-modal="true"
+            className="relative w-full max-w-md rounded-2xl bg-surface p-6 shadow-xl"
+            initial={{ opacity: 0, scale: 0.9, y: 40 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.7, y: 50 }}
+            exit={{ opacity: 0, scale: 0.9, y: 40 }}
             transition={{ duration: 0.25, ease: "easeOut" }}
           >
-            <h2 className="text-2xl font-bold text-gray-900 mb-4 text-center">
-              ✨ {t("newFeatures.title")}
-            </h2>
-
-            <ul className="text-gray-700 space-y-2 mb-6">
-              <li>✔ {t("newFeatures.feature1")}</li>
-              <li>✔ {t("newFeatures.feature2")}</li>
+            <span className="mx-auto mb-3 grid h-10 w-10 place-items-center rounded-full bg-subtle text-brand-600">
+              <SparklesIcon className="h-5 w-5" aria-hidden />
+            </span>
+            <h2 className="mb-4 text-center text-lg font-semibold text-ink">{t("newFeatures.title")}</h2>
+            <ul className="mb-6 space-y-3">
+              {["newFeatures.feature1", "newFeatures.feature2"].map((k) => (
+                <li key={k} className="flex items-start gap-2 text-sm text-muted">
+                  <CheckCircleIcon className="mt-0.5 h-4 w-4 shrink-0 text-good" aria-hidden />
+                  {t(k)}
+                </li>
+              ))}
             </ul>
-
-            <button
-              onClick={() => setShow(false)}
-              className="w-full bg-blue-600 hover:bg-blue-700 text-white py-2 rounded-xl 
-                         transition-all active:scale-95"
-            >
+            <Button size="lg" block onClick={() => setShow(false)}>
               {t("newFeatures.close")}
-            </button>
+            </Button>
           </motion.div>
-        </>
+        </div>
       )}
     </AnimatePresence>
   );

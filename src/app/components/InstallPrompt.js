@@ -1,74 +1,47 @@
 "use client";
+// "Install the app" instructions (iOS vs Android). Opened from the account sheet.
 
-import { useState, useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { Button, Modal } from "@/app/components/ui";
 
-export default function InstallPrompt({ forceOpen = false }) {
+export default function InstallGuide({ open, onClose }) {
   const [isIOS, setIsIOS] = useState(false);
-  const [isOpen, setIsOpen] = useState(false);
   const { t } = useTranslation();
 
+  // navigator only exists in the browser, so detect after mount.
   useEffect(() => {
-    const iOS = /iphone|ipad|ipod/.test(
-      window.navigator.userAgent.toLowerCase()
-    );
-    setIsIOS(iOS);
+    setIsIOS(/iphone|ipad|ipod/.test(window.navigator.userAgent.toLowerCase()));
+  }, []);
 
-    if (forceOpen) setIsOpen(true);
-  }, [forceOpen]);
+  const steps = isIOS
+    ? ["installPrompt.iosStep1", "installPrompt.iosStep2"]
+    : ["installPrompt.androidStep1", "installPrompt.androidStep2", "installPrompt.androidStep3"];
 
   return (
-    <>
-      {/* NAVBAR BUTTON */}
-      <button
-        onClick={() => setIsOpen(true)}
-        className="px-1 py-1 bg-green-600 text-white rounded-sm shadow hover:bg-green-700 transition block text-center"
-      >
-        {t("installPrompt.button")}
-      </button>
-
-      {/* MODAL */}
-      {isOpen && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
-          <div className="bg-white p-6 rounded-xl max-w-sm shadow-lg">
-
-            <h2 className="text-lg font-bold mb-3">
-              {t("installPrompt.title")}
-            </h2>
-
-            {/* iOS GUIDE */}
-            {isIOS && (
-              <>
-                <p className="mb-3">{t("installPrompt.iosMessage")}</p>
-                <ol className="list-decimal ml-4 space-y-1 text-sm">
-                  <li>{t("installPrompt.iosStep1")}</li>
-                  <li>{t("installPrompt.iosStep2")}</li>
-                </ol>
-              </>
-            )}
-
-            {/* ANDROID GUIDE */}
-            {!isIOS && (
-              <>
-                <p className="mb-3">{t("installPrompt.androidGuideMessage")}</p>
-                <ol className="list-decimal ml-4 space-y-1 text-sm">
-                  <li>{t("installPrompt.androidStep1")}</li>
-                  <li>{t("installPrompt.androidStep2")}</li>
-                  <li>{t("installPrompt.androidStep3")}</li>
-                </ol>
-              </>
-            )}
-
-            <button
-              className="mt-4 px-4 py-2 bg-gray-300 rounded-md w-full"
-              onClick={() => setIsOpen(false)}
-            >
-              {t("installPrompt.close")}
-            </button>
-
-          </div>
-        </div>
-      )}
-    </>
+    <Modal
+      open={open}
+      onClose={onClose}
+      title={t("installPrompt.title")}
+      footer={
+        <Button variant="secondary" block onClick={onClose}>
+          {t("installPrompt.close")}
+        </Button>
+      }
+    >
+      <p className="mb-4 text-ink">
+        {isIOS ? t("installPrompt.iosMessage") : t("installPrompt.androidGuideMessage")}
+      </p>
+      <ol className="space-y-3">
+        {steps.map((key, i) => (
+          <li key={key} className="flex items-start gap-3">
+            <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-subtle text-xs font-semibold text-muted">
+              {i + 1}
+            </span>
+            <span className="pt-0.5 text-ink">{t(key)}</span>
+          </li>
+        ))}
+      </ol>
+    </Modal>
   );
 }

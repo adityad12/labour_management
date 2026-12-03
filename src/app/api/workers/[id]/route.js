@@ -1,49 +1,41 @@
 // src/app/api/workers/[id]/route.js
 import { NextResponse } from "next/server";
 import dbConnect from "@/lib/dbConnect";
-import Worker from "@/models/worker";
+import { getOwnerId, unauthorized, workerNotFound, findOwnedWorker } from "@/lib/session";
 
 export async function GET(req, context) {
+  const ownerId = await getOwnerId(req);
+  if (!ownerId) return unauthorized();
   await dbConnect();
+
   const { id } = await context.params;
+  const worker = await findOwnedWorker(ownerId, id);
+  if (!worker) return workerNotFound();
 
-  if (!id) {
-    return NextResponse.json({ success: false, message: "Missing worker ID" }, { status: 400 });
-  }
-
-  try {
-    const worker = await Worker.findById(id).lean();
-    if (!worker) {
-      return NextResponse.json({ success: false, message: "Worker not found" }, { status: 404 });
-    }
-
-    return NextResponse.json({ success: true, worker }, { status: 200 });
-  } catch (error) {
-    console.error(error);
-    return NextResponse.json({ success: false, message: "Server error: " + error.message }, { status: 500 });
-  }
+  return NextResponse.json({ success: true, worker: worker.toObject() }, { status: 200 });
 }
 
 export async function DELETE(req, context) {
+  const ownerId = await getOwnerId(req);
+  if (!ownerId) return unauthorized();
   await dbConnect();
-  const { id } = context.params;
 
-  try {
-    const result = await Worker.deleteOne({ _id: id });
-    if (result.deletedCount === 0) {
-      return NextResponse.json({ success: false, message: "Worker not found" }, { status: 404 });
-    }
+  const { id } = await context.params; // params is a Promise in Next 15+
+  const worker = await findOwnedWorker(ownerId, id);
+  if (!worker) return workerNotFound();
 
-    return NextResponse.json({ success: true, message: "Worker deleted successfully" }, { status: 200 });
-  } catch (error) {
-    console.error(error);
-    return NextResponse.json({ success: false, message: "Server error: " + error.message }, { status: 500 });
-  }
+  await worker.deleteOne();
+  return NextResponse.json({ success: true, message: "Worker deleted successfully" }, { status: 200 });
 }
 
 export async function PATCH(req, context) {
+  const ownerId = await getOwnerId(req);
+  if (!ownerId) return unauthorized();
   await dbConnect();
-  const { id } = context.params;
+
+  // Bug fix: this used `context.params` without `await`, so `id` was always
+  // undefined and every edit failed with "Worker not found".
+  const { id } = await context.params;
   const body = await req.json();
 
   const updateFields = {};
@@ -54,18 +46,20 @@ export async function PATCH(req, context) {
   if (body.wageAmount !== undefined) updateFields.wageAmount = body.wageAmount;
 
   if (Object.keys(updateFields).length === 0) {
-    return NextResponse.json({ success: false, message: "No fields to update" }, { status: 400 });
+    return NextResponse.json({ success: false, error: "No fields to update" }, { status: 400 });
   }
 
   try {
-    const worker = await Worker.findByIdAndUpdate(id, updateFields, { new: true }).lean();
-    if (!worker) {
-      return NextResponse.json({ success: false, message: "Worker not found" }, { status: 404 });
-    }
+    const worker = await findOwnedWorker(ownerId, id);
+    if (!worker) return workerNotFound();
 
-    return NextResponse.json({ success: true, message: "Worker updated", worker }, { status: 200 });
+    worker.set(updateFields);
+    await worker.save(); // save() runs the schema validators (phone format, wage >= 0)
+
+    return NextResponse.json({ success: true, message: "Worker updated", worker: worker.toObject() }, { status: 200 });
   } catch (error) {
     console.error(error);
-    return NextResponse.json({ success: false, message: "Server error: " + error.message }, { status: 500 });
+    const status = error.name === "ValidationError" ? 400 : 500;
+    return NextResponse.json({ success: false, error: error.message }, { status });
   }
 }

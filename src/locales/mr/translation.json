@@ -67,6 +67,8 @@
     "noActivity": "कोणतीही अलीकडील क्रिया नाही",
     "phone": "फोन",
     "perDay": "रोज",
+    "perMonth": "महिना",
+    "view": "पहा",
     "all": "सर्व",
     "salary": "पगार",
     "borrow": "उचल",
@@ -119,6 +121,7 @@
     "recordBorrow": "उचल नोंदवा",
     "makePayment": "पगार द्या",
     "recentActivity": "रीसेंट एक्टिविटी",
+    "noRecentActivity": "अलीकडील कोणतीही क्रिया नाही",
     "noAttendanceMarked": "आज कोणतीही हजेरी नोंदलेली नाही."
   },
 
@@ -215,7 +218,12 @@
     "lockedPayoutDone": "लॉक केलेले (पगार दिला आहे)",
     "noWorkersPresent": "कोणताही कामगार उपस्थित नाही.",
     "noHalfDayWorkers": "कोणताही अर्धा दिवस कामगार नाही.",
-    "noAbsentWorkers": "कोणताही अनुपस्थित कामगार नाही."
+    "noAbsentWorkers": "कोणताही अनुपस्थित कामगार नाही.",
+    "tabToday": "आज",
+    "tabEdit": "आज बदला",
+    "tabPast": "मागील दिवस",
+    "tabByDate": "तारखेनुसार",
+    "thisWeek": "या आठवड्यात"
 
 
   },

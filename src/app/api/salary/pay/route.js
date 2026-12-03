@@ -1,102 +1,61 @@
+// /app/api/salary/pay/route.js — owner pays salary to a worker
 import { NextResponse } from "next/server";
-import { getToken } from "next-auth/jwt";
 import dbConnect from "@/lib/dbConnect";
-import Worker from "@/models/worker";
 import SalaryTransaction from "@/models/salaryTransaction";
 import Attendance from "@/models/attendance";
-
-const secret = process.env.NEXTAUTH_SECRET;
+import { getOwnerId, unauthorized, workerNotFound, findOwnedWorker } from "@/lib/session";
+import { istDateString, istDayFilter } from "@/lib/dates";
 
 export async function POST(req) {
+  const ownerId = await getOwnerId(req);
+  if (!ownerId) return unauthorized();
+
   try {
     await dbConnect();
-    const token = await getToken({
-      req,
-      secret,
-      secureCookie: process.env.NODE_ENV === "production",
-    });
 
-    if (!token?.sub) {
-      return NextResponse.json(
-        { success: false, error: "Unauthorized" },
-        { status: 401 }
-      );
+    const { workerId, amount } = await req.json();
+    const value = Number(amount);
+    if (!workerId || !Number.isFinite(value) || value <= 0) {
+      return NextResponse.json({ success: false, error: "Invalid input" }, { status: 400 });
     }
 
-    const { workerId, amount, forceProceed } = await req.json();
+    const worker = await findOwnedWorker(ownerId, workerId);
+    if (!worker) return workerNotFound();
 
-    if (!workerId || !amount || amount <= 0) {
-      return NextResponse.json(
-        { success: false, error: "Invalid input" },
-        { status: 400 }
-      );
+    if (value > worker.dueSalary) {
+      return NextResponse.json({ success: false, error: "Payment exceeds balance" }, { status: 400 });
     }
 
-    // Validate worker
-    const worker = await Worker.findOne({ _id: workerId, OwnerId: token.id });
-    if (!worker) {
-      return NextResponse.json(
-        { success: false, error: "Worker not found" },
-        { status: 404 }
-      );
-    }
+    // Note: an unreachable server-side "below daily wage" check (it read a
+    // non-existent `worker.dailyWage`) was removed. The payouts page shows
+    // that warning itself, before calling this route. See docs/TICKETS.md.
 
-    const balance = worker.dueSalary;
+    const oldBalance = worker.dueSalary;
+    worker.dueSalary = oldBalance - value;
+    await worker.save();
 
-    if (amount > balance) {
-      return NextResponse.json(
-        { success: false, error: "Payment exceeds balance" },
-        { status: 400 }
-      );
-    }
-
-    // Edge case check
-    if (balance - amount < worker.dailyWage && !forceProceed) {
-      return NextResponse.json(
-        {
-          success: false,
-          warning: true,
-          message:
-            "Payment will reduce balance below daily wage. Do you want to proceed?",
-        },
-        { status: 409 }
-      );
-    }
-
-    // Create debit transaction
     const transaction = await SalaryTransaction.create({
-      ownerId: token.id,
+      ownerId,
       workerId: worker._id,
-      amount,
+      amount: value,
       type: "debit",
       date: new Date(),
       note: "Salary paid to worker",
-      oldBalance: Number(worker.dueSalary),
-      newBalance: Number(worker.dueSalary)-Number(amount),
+      oldBalance,
+      newBalance: worker.dueSalary,
     });
 
-    // Update dueSalary
-    worker.dueSalary = Math.max(0, worker.dueSalary - amount);
-    await worker.save();
-
-    // Lock attendance for today (only for this worker)
+    // Lock today's attendance so it can't be edited after being paid.
+    // Bug fix: used the server's local midnight; on a UTC server that's
+    // 05:30 IST, so early-morning payments locked the wrong day.
     await Attendance.updateOne(
-      {
-        workerId: worker._id,
-        date: { 
-          $gte: new Date(new Date().setHours(0, 0, 0, 0)), 
-          $lte: new Date(new Date().setHours(23, 59, 59, 999)) 
-        },
-      },
+      { workerId: worker._id, date: istDayFilter(istDateString()) },
       { $set: { locked: true } }
     );
 
     return NextResponse.json({ success: true, transaction });
   } catch (err) {
     console.error("Payment error:", err);
-    return NextResponse.json(
-      { success: false, error: err.message },
-      { status: 500 }
-    );
+    return NextResponse.json({ success: false, error: "Server error" }, { status: 500 });
   }
 }

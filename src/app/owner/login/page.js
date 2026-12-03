@@ -1,103 +1,77 @@
-'use client';
+"use client";
 
-import { useState } from 'react';
-import { useRouter } from 'next/navigation';
-import { signIn } from 'next-auth/react';
-import Link from 'next/link';
-import { toast } from 'react-hot-toast';
-import { FcGoogle } from 'react-icons/fc';
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { signIn } from "next-auth/react";
+import Link from "next/link";
+import { toast } from "react-hot-toast";
+import { FcGoogle } from "react-icons/fc";
+import { useTranslation } from "react-i18next";
+import AuthCard from "@/app/components/AuthCard";
+import { Button, Field, Input, Notice } from "@/app/components/ui";
 
 export default function OwnerLogin() {
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [error, setError] = useState('');
-  const router = useRouter();
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const router = useRouter();
+  const { t } = useTranslation();
 
   const handleLogin = async (e) => {
     e.preventDefault();
-
+    setError("");
     setLoading(true);
+    const result = await signIn("credentials", { redirect: false, email, password });
+    setLoading(false);
 
-    const result = await signIn('credentials', {
-      redirect: false,
-      email,
-      password,
-    });
-
-    setLoading(false)
-
-    if (result.error) {
-      if (result.error === 'EmailNotVerified') {
-        toast.error('Please verify your email before logging in.');
-      } else {
-        setError('Invalid email or password');
-      }
+    if (result?.error) {
+      if (result.error === "EmailNotVerified") toast.error("Please verify your email before logging in.");
+      else setError("Invalid email or password");
     } else {
-      router.push('/dashboard');
+      router.push("/dashboard");
     }
   };
 
-  const handleGoogleLogin = async () => {
-    // Redirect to Google OAuth, then back to dashboard
-    await signIn('google', { callbackUrl: '/dashboard' });
-  };
-
   return (
-    <div className="max-w-md mx-auto mt-20 p-6 border border-black rounded shadow">
-      <h1 className="text-2xl text-black font-bold mb-4">Owner Login</h1>
-      {error && <p className="text-red-500 mb-2">{error}</p>}
-
+    <AuthCard
+      title={t("auth.loginTitle")}
+      footer={
+        <>
+          <p>
+            New here?{" "}
+            <Link href="/owner/register" className="font-medium text-ink underline-offset-4 hover:underline">
+              {t("navbar.register")}
+            </Link>
+          </p>
+          <p>
+            <Link href="/owner/forgot-password" className="font-medium text-ink underline-offset-4 hover:underline">
+              {t("auth.forgotPasswordTitle")}?
+            </Link>
+          </p>
+        </>
+      }
+    >
       <form onSubmit={handleLogin} className="space-y-4">
-        <input
-          type="email"
-          placeholder="Email"
-          className="w-full border border-black text-black placeholder-black p-2 rounded"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          required
-          autoComplete='email'
-        />
-        <input
-          type="password"
-          placeholder="Password"
-          className="w-full border border-black text-black placeholder-black p-2 rounded"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          required
-        />
-        <button
-          type="submit"
-          disabled={loading}
-          className="w-full bg-blue-600 text-white py-2 rounded transition
-             hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed"
-        >
-          {loading ? "Logging in..." : "Login"}
-        </button>
+        <Field label={t("auth.email")} htmlFor="email">
+          <Input id="email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete="email" />
+        </Field>
+        <Field label={t("auth.password")} htmlFor="password">
+          <Input id="password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} required autoComplete="current-password" />
+        </Field>
+        <Notice tone="error">{error}</Notice>
+        <Button type="submit" size="lg" block loading={loading}>
+          {loading ? "Logging in..." : t("navbar.login")}
+        </Button>
       </form>
 
-      {/* Google Login Button */}
-      <button
-        onClick={handleGoogleLogin}
-        className="w-full mt-4 flex text-black items-center justify-center border border-gray-400 rounded py-2 hover:bg-gray-100 transition"
-      >
-        <FcGoogle className="mr-2 text-2xl" />
-        Continue with Google
-      </button>
+      <div className="my-5 flex items-center gap-3 text-xs text-faint">
+        <span className="h-px flex-1 bg-line" /> or <span className="h-px flex-1 bg-line" />
+      </div>
 
-      <p className="mt-4 text-sm text-center text-gray-600">
-        New here?{' '}
-        <Link href="/owner/register" className="text-blue-600 hover:underline">
-          Register
-        </Link>
-      </p>
-
-      <p className="mt-4 text-sm text-center text-gray-600">
-        Forgot Password{' '}
-        <Link href="/owner/forgot-password" className="text-blue-600 hover:underline">
-          Click here
-        </Link>
-      </p>
-    </div>
+      <Button variant="secondary" size="lg" block onClick={() => signIn("google", { callbackUrl: "/dashboard" })}>
+        <FcGoogle className="text-2xl" /> Continue with Google
+      </Button>
+    </AuthCard>
   );
 }

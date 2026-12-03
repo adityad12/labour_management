@@ -1,26 +1,26 @@
 import { NextResponse } from "next/server";
 import dbConnect from "@/lib/dbConnect";
-import Worker from "@/models/worker";
 import Attendance from "@/models/attendance";
+import { getOwnerId, unauthorized, workerNotFound, findOwnedWorker } from "@/lib/session";
 
 export async function GET(req, { params }) {
-  await dbConnect();
-  const { id } = await params;
-  if (!id) return NextResponse.json({ success: false, message: "Worker ID missing" }, { status: 400 });
+  const ownerId = await getOwnerId(req);
+  if (!ownerId) return unauthorized();
 
   try {
-    // Fetch worker info
-    const worker = await Worker.findById(id).lean();
-    if (!worker) return NextResponse.json({ success: false, message: "Worker not found" }, { status: 404 });
+    await dbConnect();
+    const { id } = await params;
 
-    // Fetch all attendance for this worker
-    const allAttendance = await Attendance.find({ workerId: id }).lean();
+    const worker = await findOwnedWorker(ownerId, id);
+    if (!worker) return workerNotFound();
 
+    const allAttendance = await Attendance.find({ workerId: worker._id }).lean();
     return NextResponse.json({
       success: true,
-      worker: { ...worker, attendance: allAttendance },
+      worker: { ...worker.toObject(), attendance: allAttendance },
     });
   } catch (err) {
-    return NextResponse.json({ success: false, message: err.message }, { status: 500 });
+    console.error(err);
+    return NextResponse.json({ success: false, message: "Server error" }, { status: 500 });
   }
 }

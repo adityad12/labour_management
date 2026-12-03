@@ -1,27 +1,20 @@
 // /app/api/workers/borrow-transactions/route.js
 import { NextResponse } from "next/server";
-import { getToken } from "next-auth/jwt";
 import dbConnect from "@/lib/dbConnect";
 import Worker from "@/models/worker";
+import { getOwnerId, unauthorized } from "@/lib/session";
 
-const secret = process.env.NEXTAUTH_SECRET;
 
 export async function GET(req) {
   try {
     await dbConnect();
 
-    const token = await getToken({
-      req,
-      secret,
-      secureCookie: process.env.NODE_ENV === "production",
-    });
+    const ownerId = await getOwnerId(req);
 
-    if (!token?.sub) {
-      return NextResponse.json({ success: false, error: "Unauthorized" }, { status: 401 });
-    }
+    if (!ownerId) return unauthorized();
 
     // Fetch all workers for this owner
-    const workers = await Worker.find({ OwnerId: token.id }).lean();
+    const workers = await Worker.find({ OwnerId: ownerId }).lean();
 
     // Build an object { workerId: borrowedAmount }
     const borrowed = {};

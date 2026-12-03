@@ -1,4 +1,5 @@
 "use client";
+// Who was present / half day / absent on a chosen date.
 
 import { useState, useEffect } from "react";
 import Calendar from "react-calendar";
@@ -6,65 +7,40 @@ import "react-calendar/dist/Calendar.css";
 import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
 import { useTranslation } from "react-i18next";
+import AttendanceTabs from "@/app/components/AttendanceTabs";
+import { Card, PageHeader, Spinner, StatusPill } from "@/app/components/ui";
+import { formatLongDate } from "@/lib/format";
+
+const formatDate = (date) => {
+  const d = new Date(date);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+};
+
+const GROUPS = [
+  { key: "present", title: "attendance.present", empty: "attendance.noWorkersPresent" },
+  { key: "half", title: "attendance.half", empty: "attendance.noHalfDayWorkers" },
+  { key: "absent", title: "attendance.absent", empty: "attendance.noAbsentWorkers" },
+];
 
 export default function DailyAttendancePage() {
-  const [selectedDate, setSelectedDate] = useState(new Date());
+  const [selectedDate, setSelectedDate] = useState(() => new Date());
   const [loading, setLoading] = useState(false);
-
-  const [presentWorkers, setPresentWorkers] = useState([]);
-  const [halfWorkers, setHalfWorkers] = useState([]);
-  const [absentWorkers, setAbsentWorkers] = useState([]);
-  const { data: session, status } = useSession();
+  const [groups, setGroups] = useState({ present: [], half: [], absent: [] });
+  const { status } = useSession();
   const router = useRouter();
-  const{t} = useTranslation();
+  const { t } = useTranslation();
 
-  // Redirect if not logged in
   useEffect(() => {
     if (status === "unauthenticated") router.push("/owner/login");
   }, [status, router]);
 
-  // Format YYYY-MM-DD for API
-  const formatDate = (date) => {
-    const d = new Date(date);
-    const year = d.getFullYear();
-    const month = String(d.getMonth() + 1).padStart(2, "0");
-    const day = String(d.getDate()).padStart(2, "0");
-    return `${year}-${month}-${day}`;
-  };
-
-  // Fetch attendance for selected date
   const fetchAttendance = async (date) => {
+    setLoading(true);
     try {
-      setLoading(true);
-
-      const formatted = formatDate(date);
-
-      const res = await fetch(`/api/attendance/by-date?date=${formatted}`, {
-        credentials: "include",
-      });
-
-      const data = await res.json();
-
-      if (!data.success) {
-        setPresentWorkers([]);
-        setHalfWorkers([]);
-        setAbsentWorkers([]);
-        return;
-      }
-
-      // Convert UTC → IST properly
-      const attendance = data.attendance.map((a) => ({
-        ...a,
-        // Use dateUTC if backend sends it, else fallback to a.date
-        localDate: new Date(a.dateUTC ?? a.date).toLocaleString("en-IN", {
-          timeZone: "Asia/Kolkata",
-        }),
-      }));
-
-      setPresentWorkers(attendance.filter((w) => w.status?.toLowerCase() === "present"));
-      setHalfWorkers(attendance.filter((w) => w.status?.toLowerCase() === "half"));
-      setAbsentWorkers(attendance.filter((w) => w.status?.toLowerCase() === "absent"));
-
+      const data = await fetch(`/api/attendance/by-date?date=${formatDate(date)}`, { credentials: "include" }).then((r) => r.json());
+      const list = data.success ? data.attendance : [];
+      const by = (s) => list.filter((w) => w.status?.toLowerCase() === s);
+      setGroups({ present: by("present"), half: by("half"), absent: by("absent") });
     } catch (err) {
       console.error(err);
     } finally {
@@ -72,135 +48,57 @@ export default function DailyAttendancePage() {
     }
   };
 
-  // Load attendance on page load
   useEffect(() => {
-    fetchAttendance(selectedDate);
-  }, []);
+    if (status === "authenticated") fetchAttendance(selectedDate);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [status]);
 
   return (
-    <div className="w-full flex flex-col items-center mt-10 px-4 mb-20">
-      <h1 className="text-2xl font-semibold text-black mb-6 text-center">
-        {t("attendance.dailyTracker")}
-      </h1>
-      
-      <div className="w-full flex justify-end">
-        <button
-          onClick={() => router.push("/attendance")}
-          className="text-sm text-gray-600 hover:text-gray-800 underline"
-        >
-          {t("common.back")}
-        </button>
-      </div>
+    <div>
+      <PageHeader title={t("attendance.title")} description={t("attendance.selectDate")} />
+      <AttendanceTabs />
 
-      <p className="text-black text-sm mt-4">
-        {t("attendance.selectDate")}
-      </p>
+      <div className="grid gap-8 md:grid-cols-[20rem_1fr]">
+        <Card className="h-fit p-3">
+          <Calendar
+            onChange={(date) => {
+              setSelectedDate(date);
+              fetchAttendance(date);
+            }}
+            value={selectedDate}
+            maxDate={new Date()}
+          />
+        </Card>
 
-      {/* Calendar */}
-      <div className="bg-white shadow-lg p-4 rounded-lg mt-3">
-        <Calendar
-          onChange={(date) => {
-            setSelectedDate(date);
-            fetchAttendance(date);
-          }}
-          value={selectedDate}
-          maxDate={new Date()}
-          tileClassName={({ date, view, activeStartDate }) => {
-            const today = new Date();
-            today.setHours(0, 0, 0, 0);
+        <div>
+          <p className="mb-4 text-sm text-muted">
+            {t("attendance.attendanceFor")} <span className="font-medium text-ink">{formatLongDate(selectedDate)}</span>
+          </p>
 
-            if (date.toDateString() === selectedDate.toDateString()) {
-              return "react-calendar__tile--selected";
-            }
-
-            if (
-              view === "month" &&
-              date.getMonth() !== activeStartDate.getMonth()
-            ) {
-              return "text-gray-400 opacity-40 cursor-not-allowed";
-            }
-
-            return null;
-          }}
-        />
-      </div>
-
-      <p className="mt-6 text-lg font-medium text-gray-700">
-        {t("attendance.attendanceFor")}:{" "}
-        <span className="text-blue-600 font-semibold">
-          {selectedDate.toLocaleDateString("en-IN", {
-            weekday: "long",
-            year: "numeric",
-            month: "long",
-            day: "numeric",
-          })}
-        </span>
-      </p>
-
-      {loading && <p className="mt-4 text-black">Loading attendance...</p>}
-
-      <div className="w-full max-w-4xl mt-8 grid grid-cols-1 md:grid-cols-3 gap-6">
-
-        {/* Present */}
-        <div className="bg-white shadow-md rounded-lg border border-green-300 p-4">
-          <h2 className="text-lg font-semibold text-center text-green-600 mb-3">
-            {t("attendance.present")} ({presentWorkers.length})
-          </h2>
-
-          {presentWorkers.length === 0 ? (
-            <p className="text-black text-center">{t("attendance.noWorkersPresent")}
-</p>
+          {loading ? (
+            <div className="flex justify-center py-10">
+              <Spinner />
+            </div>
           ) : (
-            <ul className="space-y-2 text-center">
-              {presentWorkers.map((w) => (
-                <li key={w.workerId} className="border-b pb-1 text-gray-800 font-medium">
-                  {w.worker?.firstName} {w.worker?.lastName}
-                </li>
+            <div className="space-y-6">
+              {GROUPS.map(({ key, title, empty }) => (
+                <section key={key}>
+                  <div className="mb-2 flex items-center gap-2">
+                    <StatusPill status={key}>{t(title)}</StatusPill>
+                    <span className="text-xs tabular-nums text-faint">{groups[key].length}</span>
+                  </div>
+                  {groups[key].length === 0 ? (
+                    <p className="text-sm text-faint">{t(empty)}</p>
+                  ) : (
+                    <p className="text-sm leading-relaxed text-ink">
+                      {groups[key].map((w) => `${w.worker?.firstName ?? ""} ${w.worker?.lastName ?? ""}`.trim()).join(", ")}
+                    </p>
+                  )}
+                </section>
               ))}
-            </ul>
+            </div>
           )}
         </div>
-
-        {/* Half Day */}
-        <div className="bg-white shadow-md rounded-lg border border-yellow-300 p-4">
-          <h2 className="text-lg font-semibold text-center text-yellow-600 mb-3">
-            {t("attendance.half")} ({halfWorkers.length})
-          </h2>
-
-          {halfWorkers.length === 0 ? (
-            <p className="text-black text-center">{t("attendance.noHalfDayWorkers")}
-</p>
-          ) : (
-            <ul className="space-y-2 text-center">
-              {halfWorkers.map((w) => (
-                <li key={w.workerId} className="border-b pb-1 text-gray-800 font-medium">
-                  {w.worker?.firstName} {w.worker?.lastName}
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-
-        {/* Absent */}
-        <div className="bg-white shadow-md rounded-lg border border-red-300 p-4">
-          <h2 className="text-lg font-semibold text-center text-red-600 mb-3">
-            {t("attendance.absent")} ({absentWorkers.length})
-          </h2>
-
-          {absentWorkers.length === 0 ? (
-            <p className="text-black text-center">{t("attendance.noAbsentWorkers")}
-</p>
-          ) : (
-            <ul className="space-y-2 text-center">
-              {absentWorkers.map((w) => (
-                <li key={w.workerId} className="border-b pb-1 text-gray-800 font-medium">
-                  {w.worker?.firstName} {w.worker?.lastName}
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-
       </div>
     </div>
   );

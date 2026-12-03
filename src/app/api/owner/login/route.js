@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import dbConnect from "@/lib/dbConnect";
 import User from "@/models/user";
+import { normalizeEmail } from "@/lib/validation";
 
 export async function POST(req) {
   try {
@@ -17,10 +18,12 @@ export async function POST(req) {
       );
     }
 
-    // Find owner using Mongoose
-    const owner = await User.findOne({ email });
+    // Not used by the app (login goes through next-auth); see docs/TICKETS.md.
+    // Bug fix: select the hidden password field and match email lowercase;
+    // without "+password" bcrypt.compare threw and this always returned 500.
+    const owner = await User.findOne({ email: normalizeEmail(email) }).select("+password");
 
-    if (!owner) {
+    if (!owner || !owner.password) {
       return NextResponse.json(
         { success: false, error: "Owner not found" },
         { status: 404 }

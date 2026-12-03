@@ -1,78 +1,122 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #ffffff;
+/*
+ * FarmEasy design tokens — quiet & minimal.
+ * Neutral surfaces, hairline borders, one muted accent used sparingly.
+ * In Tailwind v4 every variable in @theme becomes a utility class:
+ *   --color-ink -> text-ink, bg-ink, border-ink ...
+ */
+@theme {
+  /* Neutrals (warm stone) */
+  --color-canvas: #fafaf9;   /* page background */
+  --color-surface: #ffffff;  /* cards */
+  --color-subtle: #f5f5f4;   /* hover, inset areas */
+  --color-line: #e7e5e4;     /* borders */
+  --color-ink: #1c1917;      /* text + primary buttons */
+  --color-muted: #78716c;    /* secondary text */
+  --color-faint: #a8a29e;    /* placeholders, icons */
+
+  /* Primary: a fresh, soft green (buttons, active nav, progress). */
+  --color-brand-50: #eff8f2;
+  --color-brand-100: #d9efe0;
+  --color-brand-200: #b4dfc3;
+  --color-brand-500: #2f9e5a;
+  --color-brand-600: #23874a;
+  --color-brand-700: #1c6d3c;
+
+  /* Meaning colours (text) + soft tints (backgrounds):
+     good = present / repaid / you're owed · warn = due / half day / pending
+     bad  = borrowed / absent / owes       · info = salary paid out */
+  --color-good: #1f8a4c;
+  --color-good-soft: #e9f7ef;
+  --color-warn: #b45309;
+  --color-warn-soft: #fef4e2;
+  --color-bad: #d03b3b;
+  --color-bad-soft: #fdeceb;
+  --color-info: #2563eb;
+  --color-info-soft: #eaf1fe;
+
+  --font-sans: var(--font-geist-sans), var(--font-devanagari), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #ffffff;
-    --foreground: #ededed;
-  }
+html {
+  -webkit-tap-highlight-color: transparent;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--color-canvas);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  font-feature-settings: "cv11", "ss01";
 }
 
-/* Make all calendar text black */
+:focus-visible {
+  outline: 2px solid var(--color-brand-500);
+  outline-offset: 2px;
+}
+
+.pb-safe {
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+/* ---------------- react-calendar (made quiet) ---------------- */
 .react-calendar {
-  color: black;
-}
-
-/* Days (numbers) */
-.react-calendar__tile {
-  color: black;
-}
-
-/* Month/year labels */
-.react-calendar__navigation button {
-  color: black;
-}
-
-/* Weekday names (Mon, Tue, etc.) */
-.react-calendar__month-view__weekdays {
-  color: black;
-}
-
-/* Inactive/other month days (default grey) */
-.react-calendar__month-view__days__day--neighboringMonth {
-  color: black;
-}
-
-/* Override weekend (Sat & Sun) red → black */
-.react-calendar__month-view__days__day--weekend {
-  color: black !important;
-}
-
-.react-calendar .react-calendar__tile--now {
+  width: 100%;
+  border: none !important;
+  font-family: inherit !important;
   background: transparent !important;
 }
-
-.react-calendar__tile.att-present {
-  background: #88ffb1 !important; /* green */
-  border-radius: 9999px !important;
+.react-calendar,
+.react-calendar__tile,
+.react-calendar__navigation button,
+.react-calendar__month-view__days__day--neighboringMonth,
+.react-calendar__month-view__days__day--weekend {
+  color: var(--color-ink) !important;
 }
-.react-calendar__tile.att-half {
-  background: #ffe786 !important; /* yellow */
-  border-radius: 9999px !important;
+.react-calendar__navigation {
+  margin-bottom: 0.25rem;
 }
-.react-calendar__tile.att-absent {
-  background: #fee2e2 !important; /* red */
-  border-radius: 9999px !important;
+.react-calendar__navigation button {
+  font-weight: 500;
+  border-radius: 0.5rem;
+  min-width: 2.25rem;
 }
+.react-calendar__navigation button:enabled:hover,
+.react-calendar__tile:enabled:hover {
+  background: var(--color-subtle) !important;
+}
+.react-calendar__month-view__weekdays abbr {
+  text-decoration: none;
+  font-size: 0.7rem;
+  font-weight: 500;
+  text-transform: uppercase;
+  color: var(--color-faint);
+}
+.react-calendar__tile {
+  border-radius: 0.5rem;
+  font-size: 0.875rem;
+  padding: 0.6rem 0.25rem !important;
+}
+.react-calendar .react-calendar__tile--now {
+  background: transparent !important;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.react-calendar__tile.att-present { background: var(--color-good-soft) !important; color: var(--color-good) !important; font-weight: 600; }
+.react-calendar__tile.att-half { background: var(--color-warn-soft) !important; color: var(--color-warn) !important; font-weight: 600; }
+.react-calendar__tile.att-absent { background: var(--color-bad-soft) !important; color: var(--color-bad) !important; font-weight: 600; }
+.react-calendar__tile--active,
 .react-calendar__tile--selected {
-  background: #e5e7eb !important; /* Tailwind gray-200 */
-  color: black !important;
-  border-radius: 50% !important; /* makes it circular */
+  background: var(--color-brand-600) !important;
+  color: #fff !important;
+}
+.react-calendar__tile:disabled {
+  background: transparent !important;
+  opacity: 0.3;
+}
+
+@media print {
+  body { background: #fff; }
 }

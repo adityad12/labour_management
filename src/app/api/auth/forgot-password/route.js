@@ -2,10 +2,12 @@ import dbConnect from "@/lib/dbConnect";
 import User from "@/models/user";
 import crypto from "crypto";
 import nodemailer from "nodemailer";
+import { normalizeEmail } from "@/lib/validation";
 
 export async function POST(req) {
   try {
-    const { email } = await req.json();
+    const { email: rawEmail } = await req.json();
+    const email = normalizeEmail(rawEmail);
     await dbConnect();
 
     if (!email) {

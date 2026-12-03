@@ -4,6 +4,14 @@ import dbConnect from "@/lib/dbConnect";
 import User from "@/models/user";
 import crypto from "crypto";
 import nodemailer from "nodemailer";
+import {
+  normalizeEmail,
+  cleanPhone,
+  isStrongPassword,
+  PASSWORD_HINT,
+  EMAIL_REGEX,
+  INDIAN_PHONE_REGEX,
+} from "@/lib/validation";
 
 export async function POST(req) {
   try {
@@ -19,10 +27,22 @@ export async function POST(req) {
       );
     }
 
-    // ✅ Trim and clean values
-    const trimmedEmail = email.trim();
-    const trimmedPhone = phone.trim();
-    const orgValue = organisation?.trim() || null;
+    // ✅ Trim and clean values. (Mongoose's `lowercase: true` already
+    // lowercases email in queries; normalizing here just makes it explicit.)
+    // Server-side checks below mirror the register form's checks.
+    const trimmedEmail = normalizeEmail(email);
+    const trimmedPhone = cleanPhone(phone);
+    const orgValue = organisation?.trim() || "";
+
+    if (!EMAIL_REGEX.test(trimmedEmail)) {
+      return NextResponse.json({ message: "Please enter a valid email address." }, { status: 400 });
+    }
+    if (!INDIAN_PHONE_REGEX.test(trimmedPhone)) {
+      return NextResponse.json({ message: "Enter a valid Indian Phone Number" }, { status: 400 });
+    }
+    if (!isStrongPassword(password)) {
+      return NextResponse.json({ message: PASSWORD_HINT }, { status: 400 });
+    }
 
     // ✅ Check if email already exists
     const existingEmail = await User.findOne({ email: trimmedEmail });
@@ -97,9 +117,6 @@ export async function POST(req) {
     );
   } catch (error) {
     console.error("Register error:", error);
-    return NextResponse.json(
-      { message: "Server error: " + error.message },
-      { status: 500 }
-    );
+    return NextResponse.json({ message: "Server error" }, { status: 500 });
   }
 }
